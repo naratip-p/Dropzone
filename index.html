@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Dropzone</title>
+
+  <!-- iOS Home Screen / PWA Settings -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Dropzone" />
+  <meta name="theme-color" content="#090e1f" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon.png" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    :root {
+      --bg-1: #dce8ff; --bg-2: #f4dcff; --bg-3: #d2f6f0;
+      --glass-bg: rgba(255, 255, 255, 0.48); --glass-bg-strong: rgba(255, 255, 255, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.72);
+      --glass-shadow: 0 12px 36px rgba(31, 38, 135, 0.12);
+      --glass-inset: inset 0 1px 1px rgba(255, 255, 255, 0.85), inset 0 -1px 2px rgba(0, 0, 0, 0.04);
+      --text-main: #0f172a; --text-sub: #475569;
+      --accent: #007aff; --accent-glow: rgba(0, 122, 255, 0.28);
+      --danger: #ff3b30; --danger-glow: rgba(255, 59, 48, 0.32);
+      --radius-lg: 24px; --radius-md: 16px; --radius-sm: 12px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root[data-theme="auto"] {
+        --bg-1: #090e1f; --bg-2: #1c1030; --bg-3: #08242e;
+        --glass-bg: rgba(24, 30, 48, 0.56); --glass-bg-strong: rgba(30, 38, 60, 0.84);
+        --glass-border: rgba(255, 255, 255, 0.16);
+        --glass-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+        --glass-inset: inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 2px rgba(0, 0, 0, 0.25);
+        --text-main: #f8fafc; --text-sub: #94a3b8;
+        --accent: #38bdf8; --accent-glow: rgba(56, 189, 248, 0.3);
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg-1: #090e1f; --bg-2: #1c1030; --bg-3: #08242e;
+      --glass-bg: rgba(24, 30, 48, 0.56); --glass-bg-strong: rgba(30, 38, 60, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --glass-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+      --glass-inset: inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 2px rgba(0, 0, 0, 0.25);
+      --text-main: #f8fafc; --text-sub: #94a3b8;
+      --accent: #38bdf8; --accent-glow: rgba(56, 189, 248, 0.3);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; max-width: 100vw; overflow-x: hidden;
+      font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-main); min-height: 100vh; background: var(--bg-1);
+    }
+    .mesh-bg {
+      position: fixed; inset: 0; z-index: -1;
+      background:
+        radial-gradient(circle at 15% 20%, var(--bg-2), transparent 55%),
+        radial-gradient(circle at 85% 30%, var(--bg-3), transparent 55%),
+        radial-gradient(circle at 50% 85%, var(--bg-2), transparent 60%), var(--bg-1);
+      animation: meshFloat 20s ease-in-out infinite alternate;
+    }
+    @keyframes meshFloat { 0% { transform: scale(1) translate(0, 0); } 100% { transform: scale(1.06) translate(-1%, 1%); } }
+
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow), var(--glass-inset);
+    }
+    .glass-strong {
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(26px) saturate(200%); -webkit-backdrop-filter: blur(26px) saturate(200%);
+      border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow), var(--glass-inset);
+    }
+
+    button, .btn {
+      font-family: inherit; cursor: pointer; border: none; outline: none;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s, opacity 0.2s;
+    }
+    button:active { transform: scale(0.93); }
+    .icon-btn {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--glass-bg); border: 1px solid var(--glass-border);
+      color: var(--text-main); font-size: 15px; flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--glass-bg-strong); }
+    .icon-btn.active { background: var(--accent); color: #fff; border-color: transparent; box-shadow: 0 4px 12px var(--accent-glow); }
+
+    .primary-btn {
+      background: var(--accent); color: #fff; font-weight: 600;
+      padding: 11px 20px; border-radius: 999px; box-shadow: 0 6px 20px var(--accent-glow);
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px; font-size: 14px; text-decoration: none;
+    }
+    .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .danger-btn {
+      background: var(--danger); color: #fff; font-weight: 600;
+      padding: 11px 20px; border-radius: 999px; box-shadow: 0 6px 20px var(--danger-glow);
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px;
+    }
+
+    /* Lock Screen */
+    #lockScreen { position: fixed; inset: 0; z-index: 999; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .lock-card { width: 100%; max-width: 340px; padding: 34px 24px 26px; border-radius: 32px; text-align: center; }
+    .lock-card h2 { margin: 0 0 6px; font-size: 22px; }
+    .lock-card p { margin: 0 0 22px; font-size: 13px; color: var(--text-sub); }
+    .pin-dots { display: flex; justify-content: center; gap: 16px; margin-bottom: 24px; }
+    .pin-dot { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--text-sub); transition: 0.16s; }
+    .pin-dot.filled { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); transform: scale(1.15); }
+    .pin-dots.shake { animation: shake 0.36s ease; }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+    .numpad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 248px; margin: 0 auto; }
+    .num-key {
+      width: 68px; height: 68px; margin: 0 auto; border-radius: 50%;
+      font-size: 24px; font-weight: 500; color: var(--text-main);
+      background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-inset);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .num-key:hover { background: var(--glass-bg-strong); }
+    .num-key.action-key { font-size: 18px; color: var(--text-sub); }
+    .sr-only-focus { position: fixed; opacity: 0; pointer-events: none; width: 1px; height: 1px; top: 0; left: 0; }
+
+    /* Main App */
+    #appShell {
+      display: none; width: 100%; max-width: 1320px; margin: 0 auto;
+      padding: max(18px, env(safe-area-inset-top)) 18px max(80px, env(safe-area-inset-bottom));
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px 14px; padding: 12px 18px; border-radius: 999px;
+      margin-bottom: 20px; position: sticky; top: max(10px, env(safe-area-inset-top)); z-index: 40;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; white-space: nowrap; }
+    .brand-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .search-wrap { flex: 1; min-width: 180px; max-width: 440px; }
+    .search-wrap input {
+      width: 100%; padding: 9px 16px; border-radius: 999px;
+      border: 1px solid var(--glass-border); background: var(--glass-bg-strong);
+      color: var(--text-main); font-family: inherit; font-size: 14px; outline: none;
+    }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .mobile-drop-trigger { display: none; }
+
+    .workspace { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 24px; align-items: start; width: 100%; }
+    .workspace > * { min-width: 0; max-width: 100%; }
+
+    /* Composer */
+    .composer-backdrop { display: none; }
+    .composer-panel { position: sticky; top: 86px; padding: 20px; border-radius: var(--radius-lg); }
+    .composer-panel.drag-over { border: 2px dashed var(--accent); box-shadow: 0 0 28px var(--accent-glow); }
+    .composer-title { font-size: 15px; font-weight: 600; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; }
+    .sheet-close-btn { display: none; }
+    .composer-textarea {
+      width: 100%; min-height: 105px; padding: 14px; border-radius: var(--radius-md);
+      border: 1px solid var(--glass-border); background: var(--glass-bg-strong);
+      color: var(--text-main); font-family: inherit; font-size: 14px; resize: vertical; outline: none;
+    }
+    .composer-note {
+      width: 100%; margin-top: 10px; padding: 10px 14px; border-radius: var(--radius-sm);
+      border: 1px solid var(--glass-border); background: var(--glass-bg-strong);
+      color: var(--text-main); font-family: inherit; font-size: 13px; outline: none;
+    }
+    .drop-hint {
+      margin-top: 10px; padding: 12px; border-radius: var(--radius-sm);
+      border: 1.5px dashed var(--glass-border); text-align: center;
+      font-size: 12px; color: var(--text-sub); cursor: pointer;
+    }
+    .drop-hint:hover { border-color: var(--accent); color: var(--text-main); }
+    .preview-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .preview-chip {
+      display: flex; align-items: center; gap: 6px; padding: 4px 8px;
+      border-radius: 10px; background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border); font-size: 12px; max-width: 100%;
+    }
+    .preview-chip img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; }
+    .preview-remove { background: var(--danger); color: #fff; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+
+    .original-row { margin-top: 12px; }
+    .tag-select { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .options-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .pill-toggle {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px;
+      background: var(--glass-bg-strong); border: 1px solid var(--glass-border);
+      color: var(--text-sub); display: inline-flex; align-items: center; gap: 5px;
+    }
+    .pill-toggle.active { background: var(--accent); color: #fff; border-color: transparent; }
+    .tag-chip { padding: 5px 11px; border-radius: 999px; font-size: 12px; background: var(--glass-bg-strong); border: 1px solid var(--glass-border); color: var(--text-main); }
+    .tag-chip.active { background: var(--text-main); color: var(--bg-1); font-weight: 600; }
+
+    /* Filter Bar & Feed */
+    .filter-bar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; scrollbar-width: none; max-width: 100%; }
+    .filter-bar::-webkit-scrollbar { display: none; }
+    .filter-pill { padding: 8px 15px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; color: var(--text-main); flex-shrink: 0; }
+    .filter-pill.active { background: var(--accent); color: #fff; border-color: transparent; }
+
+    .feed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; width: 100%; min-width: 0; align-items: start; }
+    .card {
+      padding: 16px; border-radius: var(--radius-lg); display: flex; flex-direction: column;
+      gap: 10px; min-width: 0; max-width: 100%; overflow: hidden; position: relative;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .card.pinned { border: 1.5px solid var(--accent); }
+    .card.merge-selectable { cursor: pointer; }
+    .card.merge-selected { border: 2px solid var(--accent); box-shadow: 0 0 0 3px var(--accent-glow), var(--glass-shadow); transform: translateY(-2px); }
+    .merge-check {
+      position: absolute; top: 12px; right: 12px; z-index: 5; width: 24px; height: 24px; border-radius: 50%;
+      background: var(--glass-bg-strong); border: 2px solid var(--accent);
+      display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: transparent;
+    }
+    .card.merge-selected .merge-check { background: var(--accent); color: #fff; }
+
+    .merge-bar {
+      position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(180px); z-index: 90;
+      padding: 10px 16px; border-radius: 999px; display: flex; align-items: center; gap: 12px;
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease, visibility 0.2s ease;
+      max-width: calc(100vw - 24px);
+    }
+    .merge-bar.show { transform: translateX(-50%) translateY(0); opacity: 1; visibility: visible; pointer-events: auto; }
+
+    .locked-box {
+      padding: 28px 16px; border-radius: var(--radius-md); background: var(--glass-bg-strong);
+      border: 1px dashed var(--glass-border); text-align: center; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .locked-box:hover { border-color: var(--accent); }
+    .locked-icon { font-size: 28px; }
+    .locked-title { font-size: 14px; font-weight: 600; color: var(--text-main); }
+    .locked-sub { font-size: 12px; color: var(--text-sub); }
+
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; color: var(--text-sub); }
+    .badge-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+    .badge { padding: 2px 8px; border-radius: 999px; background: var(--glass-bg-strong); border: 1px solid var(--glass-border); font-size: 11px; font-weight: 500; }
+    .badge-burn { background: rgba(255, 59, 48, 0.16); color: var(--danger); border-color: rgba(255, 59, 48, 0.35); }
+    .badge-pin { background: var(--accent-glow); color: var(--accent); }
+    .badge-lock { background: rgba(245, 158, 11, 0.16); color: #d97706; border-color: rgba(245, 158, 11, 0.35); }
+
+    .card-body { position: relative; word-break: break-word; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+    .sensitive-blur { filter: blur(10px); user-select: none; transition: filter 0.25s; cursor: pointer; }
+    .sensitive-blur.revealed { filter: none; user-select: text; }
+
+    .link-box {
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md);
+      background: var(--glass-bg-strong); border: 1px solid var(--glass-border);
+      text-decoration: none; color: var(--text-main); max-width: 100%; overflow: hidden;
+    }
+    .link-box img { width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0; }
+    .link-meta { min-width: 0; flex: 1; overflow: hidden; }
+    .link-title { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .link-url { font-size: 11px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .text-content { font-size: 14px; line-height: 1.55; white-space: pre-wrap; margin: 0; word-break: break-word; }
+    .card-caption { font-size: 13px; color: var(--text-sub); margin-top: 6px; }
+
+    .img-grid { display: grid; gap: 5px; border-radius: var(--radius-md); overflow: hidden; width: 100%; }
+    .img-grid.count-1 { grid-template-columns: 1fr; }
+    .img-grid.count-2, .img-grid.count-3, .img-grid.count-4 { grid-template-columns: repeat(2, 1fr); }
+    .img-cell { position: relative; overflow: hidden; cursor: zoom-in; background: rgba(0, 0, 0, 0.08); }
+    .img-grid.count-1 .img-cell { height: 200px; }
+    .img-grid.count-2 .img-cell { height: 150px; }
+    .img-grid.count-3 .img-cell:first-child { grid-column: span 2; height: 150px; }
+    .img-grid.count-3 .img-cell:not(:first-child) { height: 120px; }
+    .img-grid.count-4 .img-cell { height: 130px; }
+    .img-cell img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.25s ease; }
+    .img-cell:hover img { transform: scale(1.03); }
+    .img-more-overlay {
+      position: absolute; inset: 0; background: rgba(10, 15, 30, 0.52);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 22px; font-weight: 700; pointer-events: none;
+    }
+
+    .album-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--text-sub); flex-wrap: wrap; }
+    .file-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; border-radius: var(--radius-sm); background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border); font-size: 13px; margin-top: 6px; max-width: 100%; overflow: hidden;
+    }
+    .file-name-wrap { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-row-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .file-pill-btn {
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--accent-glow); color: var(--accent); text-decoration: none; white-space: nowrap;
+    }
+    .file-pill-btn:hover { background: var(--accent); color: #fff; }
+
+    .card-actions { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid var(--glass-border); gap: 6px; flex-wrap: wrap; }
+    .action-left, .action-right { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .mini-btn {
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+      background: var(--glass-bg-strong); border: 1px solid var(--glass-border); color: var(--text-main);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .mini-btn:hover, .mini-btn.active { background: var(--accent); color: #fff; border-color: transparent; }
+    .mini-btn.danger:hover { background: var(--danger); color: #fff; }
+    .mini-info-btn { width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+    .mini-info-btn svg, .gallery-info-btn svg { width: 16px; height: 16px; display: block; }
+
+    /* Modals */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 200; background: rgba(8, 12, 24, 0.62);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      display: none; align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 420px; padding: 24px; border-radius: var(--radius-lg);
+      animation: modalPop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); max-height: 88dvh; overflow-y: auto;
+    }
+    @keyframes modalPop { 0% { transform: scale(0.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+    .info-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .info-header h3 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+    .info-summary-banner {
+      padding: 12px 14px; border-radius: var(--radius-md); background: var(--accent-glow);
+      border: 1px solid rgba(0, 122, 255, 0.28); color: var(--text-main); font-weight: 600; font-size: 14px;
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;
+    }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .info-cell { padding: 9px 12px; border-radius: var(--radius-sm); background: var(--glass-bg); border: 1px solid var(--glass-border); }
+    .info-cell.full { grid-column: span 2; }
+    .info-label { font-size: 11px; color: var(--text-sub); margin-bottom: 2px; }
+    .info-val { font-size: 13px; font-weight: 500; word-break: break-word; }
+    .info-file-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; padding-right: 2px; }
+    .info-file-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: var(--radius-sm); background: var(--glass-bg);
+      border: 1px solid var(--glass-border); font-size: 12px;
+    }
+    .info-file-meta { min-width: 0; flex: 1; }
+    .info-file-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .info-file-sub { font-size: 11px; color: var(--text-sub); }
+
+    .progress-track { width: 100%; height: 10px; border-radius: 999px; background: rgba(148, 163, 184, 0.25); overflow: hidden; margin: 16px 0 10px; }
+    .progress-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #60a5fa); transition: width 0.16s ease; }
+
+    .delete-icon-ring {
+      width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 50%;
+      background: rgba(255, 59, 48, 0.14); border: 1px solid rgba(255, 59, 48, 0.35);
+      box-shadow: 0 0 26px var(--danger-glow); display: flex; align-items: center; justify-content: center; font-size: 25px;
+    }
+    .delete-preview-box {
+      margin: 14px 0 20px; padding: 12px 14px; border-radius: var(--radius-md);
+      background: var(--glass-bg); border: 1px solid var(--glass-border);
+      font-size: 13px; color: var(--text-sub); text-align: left; word-break: break-word;
+    }
+
+    .viewer-box { width: 100%; max-width: 960px; max-height: 92vh; padding: 18px; border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: 14px; }
+    .viewer-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .viewer-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .viewer-body { flex: 1; min-height: 280px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--radius-md); background: rgba(0, 0, 0, 0.16); }
+    .viewer-iframe { width: 100%; height: 70vh; border: none; border-radius: var(--radius-sm); background: #000; }
+    .viewer-footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    #galleryModal {
+      position: fixed; inset: 0; z-index: 300; background: rgba(4, 7, 15, 0.94);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      display: none; flex-direction: column; width: 100vw; height: 100dvh; overflow: hidden;
+    }
+    #galleryModal.show { display: flex; }
+    .gallery-top { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: max(14px, env(safe-area-inset-top)) 18px 10px; color: #fff; }
+    .gallery-top-right { display: flex; align-items: center; gap: 8px; }
+    .gallery-stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: pan-y; user-select: none; padding: 10px 72px; }
+    .gallery-stage img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }
+    .gallery-nav {
+      position: absolute; top: 50%; transform: translateY(-50%); z-index: 20; width: 48px; height: 48px; border-radius: 50%;
+      background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(10px);
+    }
+    .gallery-nav:hover { background: rgba(255, 255, 255, 0.32); }
+    .gallery-nav.prev { left: 16px; }
+    .gallery-nav.next { right: 16px; }
+    .gallery-bottom { flex-shrink: 0; display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 18px max(18px, env(safe-area-inset-bottom)); }
+
+    #toast {
+      position: fixed; top: max(18px, env(safe-area-inset-top)); left: 50%;
+      transform: translateX(-50%) translateY(-100px); z-index: 1000;
+      padding: 10px 20px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); pointer-events: none;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 900px) {
+      .mesh-bg { animation: none; transform: none; }
+      #appShell { padding: max(10px, env(safe-area-inset-top)) 10px max(36px, env(safe-area-inset-bottom)); }
+      .topbar { border-radius: 22px; padding: 12px 14px; gap: 10px; }
+      .brand { font-size: 16px; }
+      .search-wrap { order: 3; flex: 1 1 100%; max-width: 100%; }
+      .mobile-drop-trigger {
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        width: 100%; padding: 11px 16px; margin-bottom: 12px; border-radius: 999px;
+        font-size: 14px; font-weight: 600; color: var(--text-main);
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.34));
+        border: 1px solid var(--glass-border);
+        box-shadow: 0 8px 24px rgba(0, 122, 255, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+      }
+      :root[data-theme="dark"] .mobile-drop-trigger {
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(30, 38, 60, 0.68));
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+      }
+      .mobile-drop-plus {
+        width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff;
+        font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+        box-shadow: 0 4px 12px var(--accent-glow);
+      }
+      .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .feed-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .composer-backdrop.show { display: block; position: fixed; inset: 0; z-index: 140; background: rgba(8, 12, 24, 0.52); backdrop-filter: blur(8px); }
+      .composer-panel {
+        display: none; position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 150;
+        max-height: 88dvh; overflow-y: auto; border-radius: 28px 28px 0 0;
+        padding: 18px 18px max(22px, env(safe-area-inset-bottom)); background: var(--glass-bg-strong);
+      }
+      .composer-panel.mobile-open { display: block; animation: sheetUp 0.24s ease; }
+      .sheet-close-btn { display: inline-flex; }
+      @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+      .gallery-stage { padding: 10px 12px; }
+      .gallery-nav { display: none; }
+      .viewer-iframe { height: 62vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="mesh-bg"></div>
+  <div id="toast" class="glass-strong"></div>
+  <input id="appendFileInput" type="file" multiple hidden />
+
+  <!-- Lock Screen -->
+  <div id="lockScreen">
+    <input id="pinKeyTrap" class="sr-only-focus" type="text" inputmode="none" autocomplete="off" aria-hidden="true" />
+    <div class="lock-card glass-strong">
+      <h2>Dropzone</h2>
+      <p>ใส่รหัส PIN 4 หลักเพื่อเข้าใช้งาน</p>
+      <div id="pinDots" class="pin-dots">
+        <div class="pin-dot" id="dot_0"></div><div class="pin-dot" id="dot_1"></div>
+        <div class="pin-dot" id="dot_2"></div><div class="pin-dot" id="dot_3"></div>
+      </div>
+      <div class="numpad-grid" id="numpadGrid">
+        <button type="button" class="num-key" data-num="1">1</button>
+        <button type="button" class="num-key" data-num="2">2</button>
+        <button type="button" class="num-key" data-num="3">3</button>
+        <button type="button" class="num-key" data-num="4">4</button>
+        <button type="button" class="num-key" data-num="5">5</button>
+        <button type="button" class="num-key" data-num="6">6</button>
+        <button type="button" class="num-key" data-num="7">7</button>
+        <button type="button" class="num-key" data-num="8">8</button>
+        <button type="button" class="num-key" data-num="9">9</button>
+        <button type="button" class="num-key action-key" data-num="clear">ล้าง</button>
+        <button type="button" class="num-key" data-num="0">0</button>
+        <button type="button" class="num-key action-key" data-num="back">⌫</button>
+      </div>
+      <div id="pinError" style="color:var(--danger);font-size:12px;margin-top:14px;min-height:16px;"></div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="appShell">
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <span>Dropzone</span>
+      </div>
+      <div class="search-wrap">
+        <input id="searchInput" type="search" placeholder="ค้นหาลิงก์, ข้อความ, ชื่อไฟล์..." />
+      </div>
+      <div class="top-actions">
+        <button type="button" id="btnMergeMode" class="icon-btn" title="เลือกหลายการ์ดเพื่อรวม">☑</button>
+        <button type="button" id="btnRefresh" class="icon-btn" title="รีเฟรชข้อมูล">↻</button>
+        <button type="button" id="btnTheme" class="icon-btn" title="สลับโหมดสว่าง/มืด">◐</button>
+        <button type="button" id="btnPinSettings" class="icon-btn" title="ตั้งค่า PIN">⚙</button>
+        <button type="button" id="btnLock" class="icon-btn" title="ล็อกหน้าจอ">🔒</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div id="composerBackdrop" class="composer-backdrop"></div>
+
+      <section id="composerPanel" class="composer-panel glass">
+        <div class="composer-title">
+          <span>ส่งข้อมูลข้ามเครื่อง</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="deviceIndicator" class="badge"></span>
+            <button type="button" id="btnCloseSheet" class="icon-btn sheet-close-btn">✕</button>
+          </div>
+        </div>
+        <textarea id="contentInput" class="composer-textarea" placeholder="วางลิงก์ (พรีวิว YouTube / Drive ได้) พิมพ์ข้อความ หรือกด Ctrl+V วางรูปภาพ..."></textarea>
+        <input id="titleInput" class="composer-note" type="text" placeholder="คำอธิบาย / ชื่อกำกับ (ไม่บังคับ)" />
+        <div id="dropZone" class="drop-hint">
+          📎 ลากไฟล์มาวาง หรือคลิกเลือกรูปภาพ / วิดีโอ / PDF / ZIP
+          <input id="fileInput" type="file" multiple hidden />
+        </div>
+        <div id="previewStrip" class="preview-strip"></div>
+        <div class="original-row">
+          <button type="button" id="optOriginal" class="pill-toggle">🖼️ รูปขนาดจริง</button>
+        </div>
+        <div class="tag-select" id="tagSelector">
+          <button type="button" class="tag-chip active" data-tag="#ทั่วไป">#ทั่วไป</button>
+          <button type="button" class="tag-chip" data-tag="#งาน">#งาน</button>
+          <button type="button" class="tag-chip" data-tag="#ชั่วคราว">#ชั่วคราว</button>
+          <button type="button" class="tag-chip" data-tag="#เก็บไว้ดู">#เก็บไว้ดู</button>
+        </div>
+        <div class="options-row">
+          <button type="button" id="optPin" class="pill-toggle">📌 ปักหมุด</button>
+          <button type="button" id="optLock" class="pill-toggle">🔐 ล็อกการ์ด</button>
+          <button type="button" id="optBlur" class="pill-toggle">👁 ซ่อน/เบลอ</button>
+          <button type="button" id="optBurn" class="pill-toggle">🔥 คัดลอกแล้วลบ</button>
+        </div>
+        <button type="button" id="sendBtn" class="primary-btn" style="width:100%;margin-top:14px;">ส่งขึ้น Dropzone</button>
+      </section>
+
+      <section>
+        <button type="button" id="btnMobileAdd" class="mobile-drop-trigger glass-strong">
+          <span class="mobile-drop-plus">＋</span>
+          <span>ส่งข้อมูล / แนบไฟล์</span>
+        </button>
+        <div class="filter-bar" id="typeFilters">
+          <button type="button" class="filter-pill glass active" data-filter="all">ทั้งหมด</button>
+          <button type="button" class="filter-pill glass" data-filter="link">🔗 ลิงก์</button>
+          <button type="button" class="filter-pill glass" data-filter="image">🖼 รูปภาพ</button>
+          <button type="button" class="filter-pill glass" data-filter="file">📄 ไฟล์ / วิดีโอ</button>
+          <button type="button" class="filter-pill glass" data-filter="text">📝 ข้อความ</button>
+          <button type="button" class="filter-pill glass" data-filter="#งาน">#งาน</button>
+          <button type="button" class="filter-pill glass" data-filter="#ชั่วคราว">#ชั่วคราว</button>
+          <button type="button" class="filter-pill glass" data-filter="#เก็บไว้ดู">#เก็บไว้ดู</button>
+        </div>
+        <div id="feedGrid" class="feed-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Floating Merge Bar -->
+  <div id="mergeBar" class="merge-bar glass-strong">
+    <span id="mergeCountText" style="font-size:13px;font-weight:600;white-space:nowrap;">เลือก 0 การ์ด</span>
+    <button type="button" id="btnDoMerge" class="primary-btn" style="padding:8px 16px;font-size:13px;" disabled>🔗 รวมการ์ด</button>
+    <button type="button" id="btnCancelMerge" class="mini-btn" style="padding:8px 14px;">ยกเลิก</button>
+  </div>
+
+  <!-- Append Files Modal -->
+  <div id="appendModal" class="modal-overlay" style="z-index: 340;">
+    <div class="modal-box glass-strong" style="text-align:center;">
+      <div style="font-size:32px;margin-bottom:6px;">📎</div>
+      <h3 style="margin:0 0 6px;font-size:18px;">เพิ่มไฟล์เข้าการ์ดนี้</h3>
+      <p style="margin:0 0 16px;font-size:13px;color:var(--text-sub);">เลือกรูปภาพ วิดีโอ หรือเอกสารเพิ่มเติม</p>
+      <div style="margin-bottom:18px;">
+        <button type="button" id="appendOptOriginal" class="pill-toggle" style="padding:8px 16px;font-size:13px;">🖼️ รูปขนาดจริง (ไม่ย่อขนาด)</button>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button type="button" id="btnCancelAppend" class="mini-btn glass" style="flex:1;padding:11px;">ยกเลิก</button>
+        <button type="button" id="btnChooseAppendFiles" class="primary-btn" style="flex:1.4;">เลือกไฟล์</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card Unlock Modal -->
+  <div id="cardUnlockModal" class="modal-overlay" style="z-index: 360;">
+    <div class="lock-card glass-strong" style="position:relative;">
+      <button type="button" id="btnCloseCardUnlock" class="icon-btn" style="position:absolute;top:16px;right:16px;">✕</button>
+      <h2 style="font-size:19px;">🔒 ปลดล็อกการ์ด</h2>
+      <p style="margin-bottom:18px;">ใส่รหัส PIN 4 หลักเดียวกับตอนเข้าระบบ</p>
+      <div id="cardPinDots" class="pin-dots">
+        <div class="pin-dot" id="cdot_0"></div><div class="pin-dot" id="cdot_1"></div>
+        <div class="pin-dot" id="cdot_2"></div><div class="pin-dot" id="cdot_3"></div>
+      </div>
+      <div class="numpad-grid" id="cardNumpadGrid">
+        <button type="button" class="num-key" data-cnum="1">1</button>
+        <button type="button" class="num-key" data-cnum="2">2</button>
+        <button type="button" class="num-key" data-cnum="3">3</button>
+        <button type="button" class="num-key" data-cnum="4">4</button>
+        <button type="button" class="num-key" data-cnum="5">5</button>
+        <button type="button" class="num-key" data-cnum="6">6</button>
+        <button type="button" class="num-key" data-cnum="7">7</button>
+        <button type="button" class="num-key" data-cnum="8">8</button>
+        <button type="button" class="num-key" data-cnum="9">9</button>
+        <button type="button" class="num-key action-key" data-cnum="clear">ล้าง</button>
+        <button type="button" class="num-key" data-cnum="0">0</button>
+        <button type="button" class="num-key action-key" data-cnum="back">⌫</button>
+      </div>
+      <div id="cardPinError" style="color:var(--danger);font-size:12px;margin-top:14px;min-height:16px;"></div>
+    </div>
+  </div>
+
+  <!-- Info Modal -->
+  <div id="infoModal" class="modal-overlay" style="z-index: 350;">
+    <div class="modal-box glass-strong">
+      <div class="info-header">
+        <h3>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);">
+            <circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <span>รายละเอียดข้อมูล</span>
+        </h3>
+        <button type="button" id="btnCloseInfo" class="icon-btn">✕</button>
+      </div>
+      <div id="infoModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Progress Modal -->
+  <div id="progressModal" class="modal-overlay" style="z-index: 400;">
+    <div class="modal-box glass-strong" style="text-align:center;">
+      <h3 id="progressTitle" style="margin:0;font-size:18px;">กำลังอัปโหลด...</h3>
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      <div id="progressPercent" style="font-size:16px;font-weight:700;color:var(--accent);">0%</div>
+    </div>
+  </div>
+
+  <!-- Delete Modal -->
+  <div id="deleteModal" class="modal-overlay">
+    <div class="modal-box glass-strong" style="text-align:center;">
+      <div class="delete-icon-ring">🗑️</div>
+      <h3 style="margin:0 0 6px;font-size:19px;">ยืนยันการลบรายการ?</h3>
+      <p style="margin:0;font-size:13px;color:var(--text-sub);">ข้อมูลในตารางและไฟล์แนบใน Google Drive จะถูกย้ายลงถังขยะ</p>
+      <div id="deletePreviewBox" class="delete-preview-box"></div>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button type="button" id="btnCancelDelete" class="mini-btn glass" style="flex:1;padding:11px;">ยกเลิก</button>
+        <button type="button" id="btnConfirmDelete" class="danger-btn" style="flex:1;">ยืนยันการลบ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Gallery -->
+  <div id="galleryModal">
+    <div class="gallery-top">
+      <div id="galleryCounter" style="font-weight:600;font-size:14px;">1 / 1</div>
+      <div id="galleryName" style="font-size:13px;color:#cbd5e1;max-width:50%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+      <div class="gallery-top-right">
+        <button type="button" id="btnGalleryInfo" class="icon-btn gallery-info-btn" title="ดูรายละเอียดไฟล์" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.25);">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+        </button>
+        <button type="button" id="btnCloseGallery" class="icon-btn" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.25);">✕</button>
+      </div>
+    </div>
+    <div class="gallery-stage" id="galleryStage">
+      <button type="button" id="galleryPrevBtn" class="gallery-nav prev">‹</button>
+      <img id="galleryImg" src="" alt="Preview" />
+      <button type="button" id="galleryNextBtn" class="gallery-nav next">›</button>
+    </div>
+    <div class="gallery-bottom" id="galleryBottom"></div>
+  </div>
+
+  <!-- Universal Viewer Modal -->
+  <div id="viewerModal" class="modal-overlay">
+    <div class="viewer-box glass-strong">
+      <div class="viewer-header">
+        <div id="viewerTitle" class="viewer-title">พรีวิวไฟล์</div>
+        <button type="button" id="btnCloseViewer" class="icon-btn">✕</button>
+      </div>
+      <div id="viewerBody" class="viewer-body"></div>
+      <div id="viewerFooter" class="viewer-footer"></div>
+    </div>
+  </div>
+
+  <!-- QR Modal -->
+  <div id="qrModal" class="modal-overlay">
+    <div class="modal-box glass-strong" style="text-align:center;">
+      <h3 style="margin:0 0 12px;">สแกนเพื่อเปิดบนมือถือ</h3>
+      <canvas id="qrCanvas" style="border-radius:14px;background:#fff;padding:10px;"></canvas>
+      <p id="qrText" style="font-size:12px;color:var(--text-sub);word-break:break-all;margin:12px 0;"></p>
+      <button type="button" id="btnCloseQr" class="primary-btn">ปิด</button>
+    </div>
+  </div>
+
+  <!-- Quick Edit Modal -->
+  <div id="editModal" class="modal-overlay">
+    <div class="modal-box glass-strong">
+      <h3 style="margin:0 0 12px;">แก้ไขรายการ</h3>
+      <input type="hidden" id="editItemId" />
+      <label style="font-size:12px;color:var(--text-sub);">คำอธิบาย / ชื่อ</label>
+      <input id="editTitle" class="composer-note" style="margin:4px 0 10px;" />
+      <label style="font-size:12px;color:var(--text-sub);">เนื้อหา / ลิงก์</label>
+      <textarea id="editContent" class="composer-textarea" style="min-height:80px;margin:4px 0 12px;"></textarea>
+      <div style="margin-bottom:14px;">
+        <button type="button" id="editLockToggle" class="pill-toggle">🔐 ล็อกการ์ดด้วยรหัส PIN</button>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" id="btnCancelEdit" class="mini-btn">ยกเลิก</button>
+        <button type="button" id="btnSaveEdit" class="primary-btn">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change PIN Modal -->
+  <div id="pinModal" class="modal-overlay">
+    <div class="modal-box glass-strong">
+      <h3 style="margin:0 0 12px;">เปลี่ยนรหัส PIN (ตัวเลข 4 หลัก)</h3>
+      <input id="oldPinInput" class="composer-note" type="password" inputmode="numeric" maxlength="4" placeholder="PIN เดิม (4 หลัก)" />
+      <input id="newPinInput" class="composer-note" type="password" inputmode="numeric" maxlength="4" placeholder="PIN ใหม่ (4 หลัก)" />
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button type="button" id="btnCancelPin" class="mini-btn">ยกเลิก</button>
+        <button type="button" id="btnSavePin" class="primary-btn">บันทึก PIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ======= นำ Web App URL ของ Google Apps Script มาวางตรงนี้ =======
+      var GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzBvSsRYy3duFuaj8SXIsLUCDF3J2ofNtW3Mq89RN4duS7KAblpnEidpnyKDXQr0BzPNw/exec';
+      // ================================================================
+
+      async function callApi(action, params) {
+        if (!GAS_API_URL || GAS_API_URL.indexOf('http') !== 0) {
+          throw new Error('กรุณาใส่ลิงก์ GAS_API_URL ในไฟล์ index.html ก่อนใช้งาน');
+        }
+        var body = Object.assign({ action: action }, params || {});
+        var res = await fetch(GAS_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ (' + res.status + ')');
+        var json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์');
+        return json.data;
+      }
+
+      function safeSessionGet(k) { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } }
+      function safeSessionSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+      function safeSessionDel(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
+      function safeLocalGet(k, def) { try { return localStorage.getItem(k) || def; } catch (e) { return def; } }
+      function safeLocalSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+      var INFO_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
+
+      var currentPin = safeSessionGet('dropzone_pin');
+      var pinBuffer = '', isVerifyingPin = false;
+      var allItems = [], lastItemsSignature = '', pendingFiles = [];
+      var selectedTag = '#ทั่วไป', currentFilter = 'all', pendingDeleteId = null;
+      var appendTargetId = null, mergeMode = false, selectedMergeIds = [];
+      var unlockTargetId = null, cardPinBuffer = '', isUnlockingCard = false;
+      var galleryImages = [], galleryItemId = null, galleryIndex = 0, touchStartX = 0, toastTimer = null;
+
+      var deviceLabel = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop';
+      document.getElementById('deviceIndicator').textContent = (deviceLabel === 'Mobile' ? '📱 ' : '💻 ') + deviceLabel;
+      document.documentElement.setAttribute('data-theme', safeLocalGet('dropzone_theme', 'auto'));
+
+      function showToast(msg) {
+        var t = document.getElementById('toast');
+        t.textContent = msg; t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function() { t.classList.remove('show'); }, 2600);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, function(m) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+        });
+      }
+
+      function formatTime(iso) {
+        if (!iso) return '';
+        return new Date(iso).toLocaleString('th-TH', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      }
+      function formatFullTime(iso) {
+        if (!iso) return '-';
+        return new Date(iso).toLocaleString('th-TH', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+      function formatSize(bytes) {
+        var b = Number(bytes) || 0;
+        if (b <= 0) return '0 B';
+        var u = ['B', 'KB', 'MB', 'GB'], i = 0;
+        while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+        return b.toFixed(i === 0 ? 0 : 1) + ' ' + u[i];
+      }
+      function getFileExt(name, mime) {
+        var m = String(name || '').match(/\.([a-zA-Z0-9]+)$/);
+        if (m) return m[1].toUpperCase();
+        return (mime && mime.indexOf('/') !== -1) ? mime.split('/')[1].toUpperCase() : 'FILE';
+      }
+      function getFileIcon(mime, name) {
+        mime = String(mime || '').toLowerCase(); name = String(name || '').toLowerCase();
+        if (mime.indexOf('image/') === 0) return '🖼️';
+        if (mime.indexOf('video/') === 0 || /\.(mp4|mov|webm|mkv)$/.test(name)) return '🎬';
+        if (mime.indexOf('audio/') === 0 || /\.(mp3|wav|m4a)$/.test(name)) return '🎵';
+        if (mime.indexOf('pdf') !== -1 || name.slice(-4) === '.pdf') return '📕';
+        if (/\.(doc|docx|xls|xlsx|ppt|pptx)$/.test(name)) return '📘';
+        if (/\.(zip|rar|7z)$/.test(name)) return '🗜️';
+        return '📄';
+      }
+      function isPreviewableFile(file) {
+        var mime = String(file.mimeType || '').toLowerCase(), name = String(file.name || '').toLowerCase();
+        return mime.indexOf('video/') === 0 || mime.indexOf('audio/') === 0 || mime.indexOf('pdf') !== -1 ||
+          mime.indexOf('text/') === 0 || /\.(pdf|mp4|mov|webm|mp3|wav|m4a|doc|docx|xls|xlsx|ppt|pptx|txt)$/.test(name);
+      }
+      function getEmbedUrlFromLink(url) {
+        if (!url) return null;
+        var yt = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+        if (yt) return { type: 'youtube', embedUrl: 'https://www.youtube.com/embed/' + yt[1] + '?autoplay=1' };
+        var gd = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+        if (gd) return { type: 'drive', embedUrl: 'https://drive.google.com/file/d/' + gd[1] + '/preview' };
+        return null;
+      }
+
+      function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+      function isAnyModalOpen() {
+        return Boolean(document.querySelector('.modal-overlay.show') || document.getElementById('galleryModal').classList.contains('show'));
+      }
+      function focusDesktopPinTrap() {
+        if (deviceLabel === 'Desktop' && document.getElementById('lockScreen').style.display !== 'none') {
+          try { window.focus(); document.getElementById('pinKeyTrap').focus({ preventScroll: true }); } catch (e) {}
+        }
+      }
+
+      /* --- App Login Numpad --- */
+      function updatePinDots() {
+        for (var i = 0; i < 4; i++) document.getElementById('dot_' + i).classList.toggle('filled', i < pinBuffer.length);
+      }
+      function pressNum(digit) {
+        if (isVerifyingPin || pinBuffer.length >= 4) return;
+        document.getElementById('pinError').textContent = '';
+        pinBuffer += digit; updatePinDots();
+        if (pinBuffer.length === 4) verifyPinAuto(pinBuffer);
+      }
+      function backspacePin() { if (!isVerifyingPin && pinBuffer.length > 0) { pinBuffer = pinBuffer.slice(0, -1); updatePinDots(); } }
+      function clearPin() { if (!isVerifyingPin) { pinBuffer = ''; updatePinDots(); } }
+
+      async function verifyPinAuto(pin) {
+        isVerifyingPin = true;
+        try {
+          var ok = await callApi('verifyPin', { pin: pin });
+          isVerifyingPin = false;
+          if (ok) {
+            currentPin = pin; safeSessionSet('dropzone_pin', pin); unlockSuccess();
+          } else {
+            var dots = document.getElementById('pinDots');
+            dots.classList.add('shake');
+            document.getElementById('pinError').textContent = 'รหัส PIN ไม่ถูกต้อง';
+            setTimeout(function() { dots.classList.remove('shake'); pinBuffer = ''; updatePinDots(); focusDesktopPinTrap(); }, 380);
+          }
+        } catch (err) {
+          isVerifyingPin = false; pinBuffer = ''; updatePinDots();
+          document.getElementById('pinError').textContent = err.message;
+        }
+      }
+
+      function unlockSuccess() {
+        document.getElementById('lockScreen').style.display = 'none';
+        document.getElementById('appShell').style.display = 'block';
+        loadItems(false, false);
+      }
+
+      function lockApp() {
+        safeSessionDel('dropzone_pin');
+        currentPin = ''; pinBuffer = ''; lastItemsSignature = '';
+        exitMergeMode(); updatePinDots();
+        document.getElementById('appShell').style.display = 'none';
+        document.getElementById('lockScreen').style.display = 'flex';
+        setTimeout(focusDesktopPinTrap, 100);
+      }
+
+      /* --- Card Unlock Numpad --- */
+      function openCardUnlock(itemId) {
+        unlockTargetId = itemId; cardPinBuffer = ''; isUnlockingCard = false;
+        document.getElementById('cardPinError').textContent = '';
+        updateCardPinDots();
+        document.getElementById('cardUnlockModal').classList.add('show');
+      }
+      function updateCardPinDots() {
+        for (var i = 0; i < 4; i++) document.getElementById('cdot_' + i).classList.toggle('filled', i < cardPinBuffer.length);
+      }
+      function pressCardNum(digit) {
+        if (isUnlockingCard || cardPinBuffer.length >= 4) return;
+        document.getElementById('cardPinError').textContent = '';
+        cardPinBuffer += digit; updateCardPinDots();
+        if (cardPinBuffer.length === 4) submitCardUnlock(cardPinBuffer);
+      }
+      function backspaceCardPin() { if (!isUnlockingCard && cardPinBuffer.length > 0) { cardPinBuffer = cardPinBuffer.slice(0, -1); updateCardPinDots(); } }
+      function clearCardPin() { if (!isUnlockingCard) { cardPinBuffer = ''; updateCardPinDots(); } }
+
+      async function submitCardUnlock(pin) {
+        if (!unlockTargetId) return;
+        isUnlockingCard = true;
+        var targetId = unlockTargetId;
+        try {
+          var fullItem = await callApi('unlockItem', { pin: pin, itemId: targetId });
+          isUnlockingCard = false; closeModal('cardUnlockModal');
+          for (var i = 0; i < allItems.length; i++) {
+            if (allItems[i].id === targetId) { allItems[i] = fullItem; break; }
+          }
+          renderFeed(); showToast('ปลดล็อกการ์ดแล้ว');
+        } catch (err) {
+          isUnlockingCard = false;
+          var dots = document.getElementById('cardPinDots');
+          dots.classList.add('shake');
+          document.getElementById('cardPinError').textContent = err.message || 'รหัส PIN ไม่ถูกต้อง';
+          setTimeout(function() { dots.classList.remove('shake'); cardPinBuffer = ''; updateCardPinDots(); }, 380);
+        }
+      }
+
+      function relockCard(itemId) {
+        for (var i = 0; i < allItems.length; i++) {
+          if (allItems[i].id === itemId) {
+            var cnt = (allItems[i].files || []).length;
+            allItems[i].content = ''; allItems[i].title = ''; allItems[i].favicon = '';
+            allItems[i].files = []; allItems[i].fileCount = cnt;
+            allItems[i].isLocked = true; allItems[i].isUnlocked = false;
+            break;
+          }
+        }
+        renderFeed(); showToast('ล็อกการ์ดกลับเรียบร้อยแล้ว');
+      }
+
+      /* --- Merge Mode --- */
+      function toggleMergeMode() {
+        mergeMode = !mergeMode; selectedMergeIds = [];
+        document.getElementById('btnMergeMode').classList.toggle('active', mergeMode);
+        updateMergeBar(); renderFeed();
+      }
+      function exitMergeMode() {
+        mergeMode = false; selectedMergeIds = [];
+        document.getElementById('btnMergeMode').classList.remove('active');
+        updateMergeBar();
+      }
+      function updateMergeBar() {
+        document.getElementById('mergeBar').classList.toggle('show', mergeMode);
+        document.getElementById('mergeCountText').textContent = 'เลือก ' + selectedMergeIds.length + ' การ์ด';
+        document.getElementById('btnDoMerge').disabled = selectedMergeIds.length < 2;
+      }
+      function toggleSelectForMerge(itemId) {
+        var item = allItems.find(function(x) { return x.id === itemId; });
+        if (item && item.isLocked && !item.isUnlocked) { showToast('กรุณาปลดล็อกการ์ดก่อนนำมารวม'); return; }
+        var idx = selectedMergeIds.indexOf(itemId);
+        if (idx === -1) selectedMergeIds.push(itemId); else selectedMergeIds.splice(idx, 1);
+        updateMergeBar(); renderFeed();
+      }
+      async function executeMerge() {
+        if (selectedMergeIds.length < 2) return;
+        showProgress('กำลังรวมการ์ด...', 40);
+        try {
+          await callApi('mergeItems', { pin: currentPin, itemIds: selectedMergeIds });
+          showProgress('รวมการ์ดสำเร็จ', 100);
+          setTimeout(hideProgress, 500);
+          exitMergeMode(); lastItemsSignature = '';
+          loadItems(false, false); showToast('รวมการ์ดเรียบร้อยแล้ว');
+        } catch (err) {
+          hideProgress(); showToast('รวมการ์ดไม่สำเร็จ: ' + err.message);
+        }
+      }
+
+      /* --- Data Loading --- */
+      async function loadItems(showNotice, silent) {
+        try {
+          var items = await callApi('getItems', { pin: currentPin });
+          var safeItems = items || [], newSig = JSON.stringify(safeItems);
+          if (newSig === lastItemsSignature) { if (showNotice) showToast('ข้อมูลเป็นปัจจุบันแล้ว'); return; }
+          var prevCount = allItems.length;
+          allItems = safeItems; lastItemsSignature = newSig; renderFeed();
+          if (showNotice) showToast('อัปเดตข้อมูลล่าสุดแล้ว');
+          else if (silent && prevCount > 0 && allItems.length > prevCount) showToast('มีข้อมูลใหม่เข้ามา ' + (allItems.length - prevCount) + ' รายการ');
+        } catch (err) {
+          if (err.message && err.message.indexOf('UNAUTHORIZED') !== -1) lockApp();
+          else if (!silent) showToast('โหลดข้อมูลไม่สำเร็จ: ' + err.message);
+        }
+      }
+
+      /* --- Composer & Upload --- */
+      function openMobileComposer() { document.getElementById('composerPanel').classList.add('mobile-open'); document.getElementById('composerBackdrop').classList.add('show'); }
+      function closeMobileComposer() { document.getElementById('composerPanel').classList.remove('mobile-open'); document.getElementById('composerBackdrop').classList.remove('show'); }
+
+      function handleFileSelect(fileList) {
+        Array.prototype.slice.call(fileList || []).forEach(function(file) {
+          pendingFiles.push({ file: file, previewUrl: file.type && file.type.indexOf('image/') === 0 ? URL.createObjectURL(file) : '' });
+        });
+        document.getElementById('fileInput').value = '';
+        renderPendingFiles();
+      }
+      function renderPendingFiles() {
+        document.getElementById('previewStrip').innerHTML = pendingFiles.map(function(item, idx) {
+          var thumb = item.previewUrl ? '<img src="' + item.previewUrl + '" />' : getFileIcon(item.file.type, item.file.name);
+          return '<div class="preview-chip">' + thumb +
+            '<span style="max-width:125px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(item.file.name) + '</span>' +
+            '<button type="button" class="preview-remove" data-remove-file="' + idx + '">×</button></div>';
+        }).join('');
+      }
+
+      function compressImageToBlob(file, maxWidth, quality) {
+        return new Promise(function(resolve) {
+          var reader = new FileReader();
+          reader.onload = function(ev) {
+            var img = new Image();
+            img.onload = function() {
+              var w = img.width, h = img.height;
+              if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
+              var c = document.createElement('canvas'); c.width = w; c.height = h;
+              c.getContext('2d').drawImage(img, 0, 0, w, h);
+              c.toBlob(function(blob) {
+                resolve(new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+              }, 'image/jpeg', quality);
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function uploadFileDirectToDrive(fileObj, token, folderId, onProgress) {
+        return fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json; charset=UTF-8' },
+          body: JSON.stringify({ name: fileObj.name, parents: [folderId] })
+        }).then(function(initRes) {
+          if (!initRes.ok) throw new Error('เปิดท่ออัปโหลด Drive ไม่สำเร็จ (' + initRes.status + ')');
+          var uploadUrl = initRes.headers.get('Location');
+          return new Promise(function(resolve, reject) {
+            var xhr = new XMLHttpRequest();
+            xhr.open('PUT', uploadUrl, true);
+            xhr.setRequestHeader('Content-Type', fileObj.type || 'application/octet-stream');
+            xhr.upload.onprogress = function(e) { if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100)); };
+            xhr.onload = function() {
+              if (xhr.status >= 200 && xhr.status < 300) {
+                var r = JSON.parse(xhr.responseText);
+                resolve({ id: r.id, name: fileObj.name, mimeType: fileObj.type || 'application/octet-stream', size: fileObj.size });
+              } else reject(new Error('อัปโหลดไฟล์ไม่สำเร็จ (' + xhr.status + ')'));
+            };
+            xhr.onerror = function() { reject(new Error('เชื่อมต่อ Google Drive ขัดข้อง')); };
+            xhr.send(fileObj);
+          });
+        });
+      }
+
+      function showProgress(title, pct) {
+        document.getElementById('progressTitle').textContent = title;
+        document.getElementById('progressFill').style.width = pct + '%';
+        document.getElementById('progressPercent').textContent = pct + '%';
+        document.getElementById('progressModal').classList.add('show');
+      }
+      function hideProgress() { document.getElementById('progressModal').classList.remove('show'); }
+
+      async function submitItem() {
+        var content = document.getElementById('contentInput').value.trim();
+        var title = document.getElementById('titleInput').value.trim();
+        if (!content && pendingFiles.length === 0) { showToast('กรุณาใส่ข้อความ ลิงก์ หรือแนบไฟล์'); return; }
+
+        var keepOriginal = document.getElementById('optOriginal').classList.contains('active');
+        var uploadedFiles = [];
+
+        try {
+          if (pendingFiles.length > 0) {
+            showProgress('กำลังอัปโหลด...', 5);
+            var session = await callApi('getUploadSession', { pin: currentPin });
+            var total = pendingFiles.length;
+            for (var i = 0; i < total; i++) {
+              var targetFile = pendingFiles[i].file;
+              if (targetFile.type && targetFile.type.indexOf('image/') === 0 && !keepOriginal) {
+                targetFile = await compressImageToBlob(targetFile, 1600, 0.82);
+              }
+              var idxNow = i;
+              var uploaded = await uploadFileDirectToDrive(targetFile, session.token, session.folderId, function(fp) {
+                showProgress('กำลังอัปโหลด...', Math.round(((idxNow + fp / 100) / total) * 85) + 5);
+              });
+              uploadedFiles.push(uploaded);
+            }
+          } else {
+            showProgress('กำลังส่งข้อมูล...', 50);
+          }
+
+          showProgress('กำลังบันทึก...', 95);
+          var newItem = await callApi('addItem', {
+            pin: currentPin,
+            payload: {
+              content: content, title: title, uploadedFiles: uploadedFiles, tag: selectedTag, device: deviceLabel,
+              isPinned: document.getElementById('optPin').classList.contains('active'),
+              isLocked: document.getElementById('optLock').classList.contains('active'),
+              isSensitive: document.getElementById('optBlur').classList.contains('active'),
+              burnAfterCopy: document.getElementById('optBurn').classList.contains('active')
+            }
+          });
+
+          showProgress('อัปโหลดสำเร็จ', 100);
+          setTimeout(hideProgress, 550);
+
+          document.getElementById('contentInput').value = '';
+          document.getElementById('titleInput').value = '';
+          pendingFiles.forEach(function(p) { if (p.previewUrl) URL.revokeObjectURL(p.previewUrl); });
+          pendingFiles = []; renderPendingFiles();
+          ['optPin', 'optLock', 'optBlur', 'optBurn'].forEach(function(id) { document.getElementById(id).classList.remove('active'); });
+          closeMobileComposer();
+
+          allItems.unshift(newItem); lastItemsSignature = JSON.stringify(allItems); renderFeed();
+        } catch (err) {
+          hideProgress(); showToast('เกิดข้อผิดพลาด: ' + err.message);
+        }
+      }
+
+      /* --- Append Files --- */
+      function openAppendModal(itemId) {
+        appendTargetId = itemId;
+        document.getElementById('appendOptOriginal').classList.toggle('active', document.getElementById('optOriginal').classList.contains('active'));
+        document.getElementById('appendModal').classList.add('show');
+      }
+      async function handleAppendFiles(fileList) {
+        var files = Array.prototype.slice.call(fileList || []);
+        document.getElementById('appendFileInput').value = '';
+        if (!appendTargetId || files.length === 0) return;
+
+        var targetId = appendTargetId; appendTargetId = null;
+        var keepOriginal = document.getElementById('appendOptOriginal').classList.contains('active');
+        var uploadedFiles = [];
+
+        try {
+          showProgress('กำลังเพิ่มไฟล์เข้าการ์ด...', 5);
+          var session = await callApi('getUploadSession', { pin: currentPin });
+          var total = files.length;
+          for (var i = 0; i < total; i++) {
+            var tf = files[i];
+            if (tf.type && tf.type.indexOf('image/') === 0 && !keepOriginal) tf = await compressImageToBlob(tf, 1600, 0.82);
+            var idxNow = i;
+            uploadedFiles.push(await uploadFileDirectToDrive(tf, session.token, session.folderId, function(fp) {
+              showProgress('กำลังเพิ่มไฟล์เข้าการ์ด...', Math.round(((idxNow + fp / 100) / total) * 85) + 5);
+            }));
+          }
+          showProgress('กำลังบันทึก...', 95);
+          var updatedItem = await callApi('appendFilesToItem', { pin: currentPin, itemId: targetId, uploadedInput: uploadedFiles });
+          showProgress('เพิ่มไฟล์สำเร็จ', 100);
+          setTimeout(hideProgress, 550);
+
+          for (var j = 0; j < allItems.length; j++) {
+            if (allItems[j].id === targetId) { allItems[j] = updatedItem; break; }
+          }
+          renderFeed();
+        } catch (err) {
+          hideProgress(); showToast('เพิ่มไฟล์ไม่สำเร็จ: ' + err.message);
+        }
+      }
+
+      /* --- Info Modal --- */
+      function openInfoModal(itemId, singleFileIdx) {
+        var item = allItems.find(function(x) { return x.id === itemId; });
+        if (!item) return;
+        var files = item.files || [];
+        var typeLabels = { link: '🔗 ลิงก์', image: '🖼️ รูปภาพ', file: '📄 ไฟล์เอกสาร / สื่อ', text: '📝 ข้อความ' };
+        var st = [];
+        if (item.isPinned) st.push('📌 ปักหมุด');
+        if (item.isLocked) st.push('🔐 ล็อกรหัส');
+        if (item.isSensitive) st.push('👁 ซ่อน/เบลอ');
+        if (item.burnAfterCopy) st.push('🔥 คัดลอกแล้วลบ');
+        if (st.length === 0) st.push('ปกติ');
+
+        var html = '';
+        if (typeof singleFileIdx === 'number' && galleryImages[singleFileIdx]) {
+          var ci = galleryImages[singleFileIdx];
+          html += '<div class="info-summary-banner"><span>🖼️ รูปที่ ' + (singleFileIdx + 1) + ' / ' + galleryImages.length + '</span><span>' + formatSize(ci.size) + '</span></div>' +
+            '<div class="info-grid">' +
+            '<div class="info-cell full"><div class="info-label">ชื่อไฟล์</div><div class="info-val">' + escapeHtml(ci.name) + '</div></div>' +
+            '<div class="info-cell"><div class="info-label">ประเภทไฟล์</div><div class="info-val">' + getFileExt(ci.name, ci.mimeType) + '</div></div>' +
+            '<div class="info-cell"><div class="info-label">ขนาดไฟล์</div><div class="info-val">' + formatSize(ci.size) + '</div></div>' +
+            '<div class="info-cell"><div class="info-label">อุปกรณ์</div><div class="info-val">' + (item.device === 'Mobile' ? '📱 ' : '💻 ') + escapeHtml(item.device) + '</div></div>' +
+            '<div class="info-cell"><div class="info-label">วัน-เวลาที่ส่ง</div><div class="info-val">' + formatFullTime(item.createdAt) + '</div></div></div>';
+        } else {
+          if (files.length > 0) {
+            var totalSize = files.reduce(function(s, f) { return s + (Number(f.size) || 0); }, 0);
+            html += '<div class="info-summary-banner"><span>📦 ทั้งหมด ' + files.length + ' ไฟล์</span><span>' + formatSize(totalSize) + '</span></div>';
+          }
+          html += '<div class="info-grid">' +
+            '<div class="info-cell"><div class="info-label">ประเภท</div><div class="info-val">' + (typeLabels[item.type] || item.type) + '</div></div>' +
+            '<div class="info-cell"><div class="info-label">อุปกรณ์</div><div class="info-val">' + (item.device === 'Mobile' ? '📱 ' : '💻 ') + escapeHtml(item.device) + '</div></div>' +
+            '<div class="info-cell"><div class="info-label">หมวดหมู่</div><div class="info-val">' + escapeHtml(item.tag) + '</div></div>' +
+            '<div class="info-cell"><div class="info-label">สถานะ</div><div class="info-val">' + st.join(' • ') + '</div></div>' +
+            '<div class="info-cell full"><div class="info-label">วัน-เวลาที่ส่ง</div><div class="info-val">' + formatFullTime(item.createdAt) + '</div></div></div>';
+          if (files.length > 0) {
+            html += '<div style="font-size:12px;font-weight:600;color:var(--text-sub);margin-bottom:6px;">รายการไฟล์แนบ</div><div class="info-file-list">';
+            files.forEach(function(f) {
+              html += '<div class="info-file-item"><div class="info-file-meta">' +
+                '<div class="info-file-name">' + getFileIcon(f.mimeType, f.name) + ' ' + escapeHtml(f.name) + '</div>' +
+                '<div class="info-file-sub">' + getFileExt(f.name, f.mimeType) + ' • ' + formatSize(f.size) + '</div></div>' +
+                '<a class="file-pill-btn" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">โหลด</a></div>';
+            });
+            html += '</div>';
+          } else if (item.content) {
+            html += '<div class="info-cell full" style="margin-top:4px;"><div class="info-label">' +
+              (item.type === 'link' ? 'URL ต้นฉบับ' : 'ข้อความ (' + item.content.length + ' ตัวอักษร)') +
+              '</div><div class="info-val" style="max-height:110px;overflow-y:auto;">' + escapeHtml(item.content) + '</div></div>';
+          }
+        }
+        document.getElementById('infoModalBody').innerHTML = html;
+        document.getElementById('infoModal').classList.add('show');
+      }
+
+      /* --- ZIP & Gallery & Viewer --- */
+      async function downloadAllImages(itemId) {
+        var item = allItems.find(function(x) { return x.id === itemId; });
+        if (!item) return;
+        var images = (item.files || []).filter(function(f) { return f.isImage; });
+        if (images.length === 0) return;
+        try {
+          showProgress('กำลังรวมไฟล์...', 5);
+          var session = await callApi('getUploadSession', { pin: currentPin });
+          var zip = new JSZip();
+          for (var i = 0; i < images.length; i++) {
+            var img = images[i];
+            showProgress('กำลังรวมไฟล์...', Math.round(((i + 0.5) / images.length) * 80) + 5);
+            var res = await fetch('https://www.googleapis.com/drive/v3/files/' + img.id + '?alt=media', { headers: { 'Authorization': 'Bearer ' + session.token } });
+            if (!res.ok) throw new Error('ดึงไฟล์ ' + img.name + ' ไม่สำเร็จ');
+            zip.file(img.name || ('image_' + (i + 1) + '.jpg'), await res.blob());
+          }
+          showProgress('กำลังสร้างไฟล์ ZIP...', 92);
+          var zipBlob = await zip.generateAsync({ type: 'blob' });
+          var a = document.createElement('a'); a.href = URL.createObjectURL(zipBlob);
+          a.download = 'Dropzone_' + images.length + '_Photos.zip';
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
+          showProgress('ดาวน์โหลดพร้อมแล้ว', 100); setTimeout(hideProgress, 600);
+        } catch (err) { hideProgress(); showToast('รวมไฟล์ไม่สำเร็จ: ' + err.message); }
+      }
+
+      function openImageGallery(itemId, startIdx) {
+        var item = allItems.find(function(x) { return x.id === itemId; });
+        if (!item) return;
+        galleryImages = (item.files || []).filter(function(f) { return f.isImage; });
+        if (galleryImages.length === 0) return;
+        galleryItemId = itemId; galleryIndex = Number(startIdx) || 0;
+        renderGallerySlide(); document.getElementById('galleryModal').classList.add('show');
+      }
+      function renderGallerySlide() {
+        var img = galleryImages[galleryIndex];
+        document.getElementById('galleryCounter').textContent = (galleryIndex + 1) + ' / ' + galleryImages.length;
+        document.getElementById('galleryName').textContent = (img.name || '') + ' (' + formatSize(img.size) + ')';
+        document.getElementById('galleryImg').src = img.thumbUrl || img.url;
+        document.getElementById('galleryPrevBtn').style.visibility = galleryImages.length > 1 ? 'visible' : 'hidden';
+        document.getElementById('galleryNextBtn').style.visibility = galleryImages.length > 1 ? 'visible' : 'hidden';
+        var html = '<a class="primary-btn" href="' + escapeHtml(img.url) + '" target="_blank" rel="noopener">ดาวน์โหลดรูปนี้</a>';
+        if (galleryImages.length > 1) html += '<button type="button" class="mini-btn glass-strong" style="padding:10px 16px;" data-gallery-zip="' + escapeHtml(galleryItemId) + '">📥 โหลดทั้งหมด (' + galleryImages.length + ' รูป)</button>';
+        document.getElementById('galleryBottom').innerHTML = html;
+      }
+      function stepGallery(d) { if (galleryImages.length > 1) { galleryIndex = (galleryIndex + d + galleryImages.length) % galleryImages.length; renderGallerySlide(); } }
+      function closeGallery() { document.getElementById('galleryModal').classList.remove('show'); document.getElementById('galleryImg').src = ''; }
+
+      function openFileViewer(itemId, fileIdx) {
+        var item = allItems.find(function(x) { return x.id === itemId; });
+        if (!item || !item.files || !item.files[fileIdx]) return;
+        var f = item.files[fileIdx], pUrl = f.previewUrl || (f.id ? 'https://drive.google.com/file/d/' + f.id + '/preview' : '');
+        document.getElementById('viewerTitle').textContent = getFileIcon(f.mimeType, f.name) + ' ' + f.name;
+        document.getElementById('viewerBody').innerHTML = (isPreviewableFile(f) && pUrl)
+          ? '<iframe class="viewer-iframe" src="' + escapeHtml(pUrl) + '" allow="autoplay; fullscreen" allowfullscreen></iframe>'
+          : '<div style="padding:36px 20px;text-align:center;"><div style="font-size:48px;margin-bottom:10px;">' + getFileIcon(f.mimeType, f.name) + '</div><div style="font-weight:600;margin-bottom:6px;">' + escapeHtml(f.name) + '</div><div style="font-size:13px;color:var(--text-sub);">ขนาดไฟล์ ' + formatSize(f.size) + '</div></div>';
+        document.getElementById('viewerFooter').innerHTML = '<a class="mini-btn glass" style="text-decoration:none;" href="' + escapeHtml(f.viewUrl || f.url) + '" target="_blank" rel="noopener">เปิดใน Drive</a><a class="primary-btn" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">ดาวน์โหลดไฟล์</a>';
+        document.getElementById('viewerModal').classList.add('show');
+      }
+      function openLinkViewer(itemId) {
+        var item = allItems.find(function(x) { return x.id === itemId; });
+        var embed = item ? getEmbedUrlFromLink(item.content) : null;
+        if (!embed) return;
+        document.getElementById('viewerTitle').textContent = (embed.type === 'youtube' ? '▶️ ' : '📁 ') + (item.title || item.content);
+        document.getElementById('viewerBody').innerHTML = '<iframe class="viewer-iframe" src="' + escapeHtml(embed.embedUrl) + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>';
+        document.getElementById('viewerFooter').innerHTML = '<a class="primary-btn" href="' + escapeHtml(item.content) + '" target="_blank" rel="noopener">เปิดลิงก์ต้นฉบับ</a>';
+        document.getElementById('viewerModal').classList.add('show');
+      }
+      function closeViewer() { document.getElementById('viewerModal').classList.remove('show'); document.getElementById('viewerBody').innerHTML = ''; }
+
+      /* --- Render Feed --- */
+      function renderFeed() {
+        var q = document.getElementById('searchInput').value.trim().toLowerCase();
+        var filtered = allItems.filter(function(item) {
+          if (currentFilter !== 'all') {
+            if (currentFilter.charAt(0) === '#') { if (item.tag !== currentFilter) return false; }
+            else if (item.type !== currentFilter) return false;
+          }
+          if (q) {
+            var hay = (item.content + ' ' + item.title + ' ' + item.tag + ' ' + (item.files || []).map(function(f) { return f.name; }).join(' ')).toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+
+        var grid = document.getElementById('feedGrid');
+        if (filtered.length === 0) {
+          grid.innerHTML = '<div class="glass" style="grid-column:1/-1;padding:40px;text-align:center;border-radius:var(--radius-lg);color:var(--text-sub);">ยังไม่มีรายการในหมวดนี้</div>';
+          return;
+        }
+
+        grid.innerHTML = filtered.map(function(item) {
+          var mergeClasses = (mergeMode ? ' merge-selectable' : '') + (selectedMergeIds.indexOf(item.id) !== -1 ? ' merge-selected' : '');
+          var mergeCheckHtml = mergeMode ? '<div class="merge-check">✓</div>' : '';
+
+          if (item.isLocked && !item.isUnlocked) {
+            return '<article class="card glass ' + (item.isPinned ? 'pinned' : '') + mergeClasses + '" data-card-id="' + escapeHtml(item.id) + '">' + mergeCheckHtml +
+              '<div class="card-head"><div class="badge-group">' +
+                '<span class="badge">' + (item.device === 'Mobile' ? '📱 ' : '💻 ') + escapeHtml(item.device) + '</span>' +
+                '<span class="badge">' + escapeHtml(item.tag) + '</span><span class="badge badge-lock">🔒 ล็อก</span>' +
+                (item.isPinned ? '<span class="badge badge-pin">📌</span>' : '') +
+              '</div><span>' + formatTime(item.createdAt) + '</span></div>' +
+              '<div class="locked-box" data-action="unlock" data-id="' + escapeHtml(item.id) + '"><div class="locked-icon">🔐</div><div class="locked-title">การ์ดนี้ถูกล็อกไว้</div><div class="locked-sub">แตะเพื่อใส่รหัส PIN 4 หลักเพื่อเปิดดู</div></div>' +
+              '<div class="card-actions"><div class="action-left"><button type="button" class="mini-btn" data-action="unlock" data-id="' + escapeHtml(item.id) + '">🔓 ปลดล็อก</button></div>' +
+              '<div class="action-right"><button type="button" class="mini-btn danger" title="ลบ" data-action="delete" data-id="' + escapeHtml(item.id) + '">✕</button></div></div></article>';
+          }
+
+          var blurClass = item.isSensitive ? 'sensitive-blur' : '';
+          var files = item.files || [], images = files.filter(function(f) { return f.isImage; }), docs = [];
+          files.forEach(function(f, idx) { if (!f.isImage) docs.push({ f: f, idx: idx }); });
+          var embedInfo = item.type === 'link' ? getEmbedUrlFromLink(item.content) : null;
+
+          var bodyHtml = '';
+          if (item.type === 'link') {
+            bodyHtml += '<a class="link-box" href="' + escapeHtml(item.content) + '" target="_blank" rel="noopener">' +
+              (item.favicon ? '<img src="' + escapeHtml(item.favicon) + '" />' : '🔗') +
+              '<div class="link-meta"><div class="link-title">' + escapeHtml(item.title || item.content) + '</div><div class="link-url">' + escapeHtml(item.content) + '</div></div></a>';
+          } else if (item.content) {
+            bodyHtml += '<p class="text-content">' + escapeHtml(item.content) + '</p>';
+          }
+
+          if (images.length > 0) {
+            var vc = Math.min(images.length, 4), ex = images.length - 4;
+            var tSize = images.reduce(function(s, im) { return s + (Number(im.size) || 0); }, 0);
+            bodyHtml += '<div class="img-grid count-' + vc + '" style="margin-top:8px;">';
+            for (var i = 0; i < vc; i++) {
+              bodyHtml += '<div class="img-cell" data-action="gallery" data-id="' + escapeHtml(item.id) + '" data-idx="' + i + '">' +
+                '<img src="' + escapeHtml(images[i].thumbUrl) + '" loading="lazy" />' +
+                (i === 3 && ex > 0 ? '<div class="img-more-overlay">+' + ex + '</div>' : '') + '</div>';
+            }
+            bodyHtml += '</div><div class="album-bar">' + (images.length > 1
+              ? '<span>🖼️ ' + images.length + ' รูป • ' + formatSize(tSize) + '</span><button type="button" class="file-pill-btn" data-action="zip" data-id="' + escapeHtml(item.id) + '">📥 โหลดทั้งหมด</button>'
+              : '<span>🖼️ ' + formatSize(tSize) + '</span><a class="file-pill-btn" href="' + escapeHtml(images[0].url) + '" target="_blank" rel="noopener">โหลดรูป</a>') + '</div>';
+          }
+
+          docs.forEach(function(e) {
+            bodyHtml += '<div class="file-row"><span class="file-name-wrap">' + getFileIcon(e.f.mimeType, e.f.name) + ' ' + escapeHtml(e.f.name) + ' (' + formatSize(e.f.size) + ')</span>' +
+              '<div class="file-row-actions"><button type="button" class="file-pill-btn" data-action="viewfile" data-id="' + escapeHtml(item.id) + '" data-idx="' + e.idx + '">ดูไฟล์</button>' +
+              '<a class="file-pill-btn" href="' + escapeHtml(e.f.url) + '" target="_blank" rel="noopener">โหลด</a></div></div>';
+          });
+          if (item.type !== 'link' && item.title) bodyHtml += '<div class="card-caption">' + escapeHtml(item.title) + '</div>';
+
+          var copyTarget = item.content || (files[0] ? files[0].viewUrl : ''), leftBtns = '';
+          if (embedInfo) leftBtns += '<button type="button" class="mini-btn" data-action="viewlink" data-id="' + escapeHtml(item.id) + '">▶ พรีวิว</button>';
+          if (copyTarget) leftBtns += '<button type="button" class="mini-btn" data-action="copy" data-id="' + escapeHtml(item.id) + '">คัดลอก</button><button type="button" class="mini-btn" data-action="qr" data-id="' + escapeHtml(item.id) + '">QR</button>';
+
+          return '<article class="card glass ' + (item.isPinned ? 'pinned' : '') + mergeClasses + '" data-card-id="' + escapeHtml(item.id) + '">' + mergeCheckHtml +
+            '<div class="card-head"><div class="badge-group">' +
+              '<span class="badge">' + (item.device === 'Mobile' ? '📱 ' : '💻 ') + escapeHtml(item.device) + '</span>' +
+              '<span class="badge">' + escapeHtml(item.tag) + '</span>' +
+              (item.isPinned ? '<span class="badge badge-pin">📌</span>' : '') +
+              (item.isLocked ? '<span class="badge badge-lock">🔓</span>' : '') +
+              (item.burnAfterCopy ? '<span class="badge badge-burn">🔥</span>' : '') +
+            '</div><span>' + formatTime(item.createdAt) + '</span></div>' +
+            '<div class="card-body ' + blurClass + '" id="body_' + escapeHtml(item.id) + '">' + bodyHtml + '</div>' +
+            '<div class="card-actions"><div class="action-left">' + leftBtns + '</div><div class="action-right">' +
+              '<button type="button" class="mini-btn" title="เพิ่มไฟล์" data-action="append" data-id="' + escapeHtml(item.id) + '">＋📎</button>' +
+              '<button type="button" class="mini-btn ' + (item.isSensitive ? 'active' : '') + '" title="ซ่อน/เบลอ" data-action="toggleblur" data-id="' + escapeHtml(item.id) + '">👁</button>' +
+              '<button type="button" class="mini-btn mini-info-btn" title="รายละเอียด" data-action="info" data-id="' + escapeHtml(item.id) + '">' + INFO_SVG + '</button>' +
+              (item.isLocked ? '<button type="button" class="mini-btn" title="ล็อกกลับ" data-action="relock" data-id="' + escapeHtml(item.id) + '">🔒</button>' : '') +
+              '<button type="button" class="mini-btn" title="ปักหมุด" data-action="pin" data-id="' + escapeHtml(item.id) + '">' + (item.isPinned ? 'เลิกปัก' : '📌') + '</button>' +
+              '<button type="button" class="mini-btn" title="แก้ไข" data-action="edit" data-id="' + escapeHtml(item.id) + '">✎</button>' +
+              '<button type="button" class="mini-btn danger" title="ลบ" data-action="delete" data-id="' + escapeHtml(item.id) + '">✕</button>' +
+            '</div></div></article>';
+        }).join('');
+      }
+
+      /* --- Item Actions --- */
+      async function executeDelete(id) {
+        allItems = allItems.filter(function(i) { return i.id !== id; });
+        lastItemsSignature = JSON.stringify(allItems); renderFeed();
+        try { await callApi('deleteItem', { pin: currentPin, itemId: id }); showToast('ลบรายการเรียบร้อยแล้ว'); }
+        catch (err) { showToast('ลบไม่สำเร็จ: ' + err.message); }
+      }
+      function openDeleteModal(id) {
+        var item = allItems.find(function(i) { return i.id === id; });
+        if (!item) return;
+        pendingDeleteId = id;
+        var fc = item.isLocked && !item.isUnlocked ? (item.fileCount || 0) : (item.files || []).length;
+        var s = (item.isLocked && !item.isUnlocked) ? '🔒 การ์ดที่ถูกล็อกไว้' : (item.title || item.content || (fc > 0 ? item.files[0].name : 'รายการนี้'));
+        document.getElementById('deletePreviewBox').innerHTML = '<div style="font-weight:600;color:var(--text-main);margin-bottom:4px;">' + escapeHtml(s.length > 90 ? s.slice(0, 90) + '...' : s) + '</div><div>' + (fc > 0 ? '📎 มีไฟล์แนบใน Google Drive ' + fc + ' ไฟล์ที่จะถูกลบด้วย' : '📝 รายการข้อความ / ลิงก์') + '</div>';
+        document.getElementById('deleteModal').classList.add('show');
+      }
+      function copyItem(id) {
+        var item = allItems.find(function(i) { return i.id === id; });
+        var text = item ? (item.content || (item.files && item.files[0] ? item.files[0].viewUrl : '')) : '';
+        if (!text) return;
+        navigator.clipboard.writeText(text).then(function() {
+          showToast(item.burnAfterCopy ? 'คัดลอกแล้ว — กำลังลบรายการอัตโนมัติ' : 'คัดลอกลงคลิปบอร์ดแล้ว');
+          if (item.burnAfterCopy) executeDelete(id);
+        }).catch(function() { showToast('เบราว์เซอร์ไม่อนุญาตให้คัดลอกอัตโนมัติ'); });
+      }
+      function openQrForItem(id) {
+        var item = allItems.find(function(i) { return i.id === id; });
+        var text = item ? (item.content || (item.files && item.files[0] ? item.files[0].viewUrl : '')) : '';
+        if (!text) return;
+        new QRious({ element: document.getElementById('qrCanvas'), value: text, size: 220, level: 'M' });
+        document.getElementById('qrText').textContent = text;
+        document.getElementById('qrModal').classList.add('show');
+      }
+      async function togglePin(id) {
+        var item = allItems.find(function(i) { return i.id === id; });
+        if (!item) return;
+        item.isPinned = !item.isPinned; lastItemsSignature = JSON.stringify(allItems); renderFeed();
+        try { await callApi('updateItem', { pin: currentPin, itemId: id, updates: { isPinned: item.isPinned } }); showToast(item.isPinned ? 'ปักหมุดแล้ว' : 'เลิกปักหมุดแล้ว'); }
+        catch (err) { showToast('ผิดพลาด: ' + err.message); }
+      }
+      async function toggleBlur(id) {
+        var item = allItems.find(function(i) { return i.id === id; });
+        if (!item) return;
+        item.isSensitive = !item.isSensitive; lastItemsSignature = JSON.stringify(allItems); renderFeed();
+        try { await callApi('updateItem', { pin: currentPin, itemId: id, updates: { isSensitive: item.isSensitive } }); showToast(item.isSensitive ? 'ซ่อน/เบลอการ์ดแล้ว' : 'ยกเลิกการเบลอแล้ว'); }
+        catch (err) { showToast('ผิดพลาด: ' + err.message); }
+      }
+      function openEdit(id) {
+        var item = allItems.find(function(i) { return i.id === id; });
+        if (!item) return;
+        document.getElementById('editItemId').value = id;
+        document.getElementById('editTitle').value = item.title || '';
+        document.getElementById('editContent').value = item.content || '';
+        document.getElementById('editLockToggle').classList.toggle('active', Boolean(item.isLocked));
+        document.getElementById('editModal').classList.add('show');
+      }
+
+      /* --- Event Listeners --- */
+      document.getElementById('numpadGrid').addEventListener('click', function(e) {
+        var b = e.target.closest('button[data-num]'); if (!b) return;
+        var v = b.getAttribute('data-num');
+        if (v === 'clear') clearPin(); else if (v === 'back') backspacePin(); else pressNum(v);
+      });
+      document.getElementById('cardNumpadGrid').addEventListener('click', function(e) {
+        var b = e.target.closest('button[data-cnum]'); if (!b) return;
+        var v = b.getAttribute('data-cnum');
+        if (v === 'clear') clearCardPin(); else if (v === 'back') backspaceCardPin(); else pressCardNum(v);
+      });
+      document.getElementById('btnCloseCardUnlock').addEventListener('click', function() { closeModal('cardUnlockModal'); });
+      document.getElementById('cardUnlockModal').addEventListener('click', function(e) { if (e.target === this) closeModal('cardUnlockModal'); });
+
+      document.getElementById('btnCancelAppend').addEventListener('click', function() { appendTargetId = null; closeModal('appendModal'); });
+      document.getElementById('appendModal').addEventListener('click', function(e) { if (e.target === this) { appendTargetId = null; closeModal('appendModal'); } });
+      document.getElementById('btnChooseAppendFiles').addEventListener('click', function() { closeModal('appendModal'); document.getElementById('appendFileInput').click(); });
+
+      document.getElementById('searchInput').addEventListener('input', renderFeed);
+      document.getElementById('btnMergeMode').addEventListener('click', toggleMergeMode);
+      document.getElementById('btnDoMerge').addEventListener('click', executeMerge);
+      document.getElementById('btnCancelMerge').addEventListener('click', function() { exitMergeMode(); renderFeed(); });
+
+      document.getElementById('btnMobileAdd').addEventListener('click', openMobileComposer);
+      document.getElementById('btnCloseSheet').addEventListener('click', closeMobileComposer);
+      document.getElementById('composerBackdrop').addEventListener('click', closeMobileComposer);
+      document.getElementById('btnRefresh').addEventListener('click', function() { loadItems(true, false); });
+      document.getElementById('btnLock').addEventListener('click', lockApp);
+
+      document.getElementById('btnTheme').addEventListener('click', function() {
+        var modes = ['auto', 'light', 'dark'], cur = document.documentElement.getAttribute('data-theme') || 'auto';
+        var next = modes[(modes.indexOf(cur) + 1) % modes.length];
+        document.documentElement.setAttribute('data-theme', next); safeLocalSet('dropzone_theme', next);
+        showToast('โหมดสี: ' + (next === 'auto' ? 'อัตโนมัติ' : next === 'light' ? 'สว่าง' : 'มืด'));
+      });
+      document.getElementById('btnPinSettings').addEventListener('click', function() {
+        document.getElementById('oldPinInput').value = ''; document.getElementById('newPinInput').value = '';
+        document.getElementById('pinModal').classList.add('show');
+      });
+
+      document.getElementById('dropZone').addEventListener('click', function() { document.getElementById('fileInput').click(); });
+      document.getElementById('fileInput').addEventListener('change', function() { handleFileSelect(this.files); });
+      document.getElementById('appendFileInput').addEventListener('change', function() { handleAppendFiles(this.files); });
+      document.getElementById('previewStrip').addEventListener('click', function(e) {
+        var b = e.target.closest('button[data-remove-file]'); if (!b) return;
+        var idx = Number(b.getAttribute('data-remove-file'));
+        if (pendingFiles[idx] && pendingFiles[idx].previewUrl) URL.revokeObjectURL(pendingFiles[idx].previewUrl);
+        pendingFiles.splice(idx, 1); renderPendingFiles();
+      });
+
+      ['optOriginal', 'optPin', 'optLock', 'optBlur', 'optBurn', 'editLockToggle', 'appendOptOriginal'].forEach(function(id) {
+        document.getElementById(id).addEventListener('click', function() { this.classList.toggle('active'); });
+      });
+      document.getElementById('tagSelector').addEventListener('click', function(e) {
+        var b = e.target.closest('button[data-tag]'); if (!b) return;
+        document.querySelectorAll('#tagSelector .tag-chip').forEach(function(c) { c.classList.remove('active'); });
+        b.classList.add('active'); selectedTag = b.getAttribute('data-tag');
+      });
+      document.getElementById('typeFilters').addEventListener('click', function(e) {
+        var b = e.target.closest('button[data-filter]'); if (!b) return;
+        document.querySelectorAll('#typeFilters .filter-pill').forEach(function(p) { p.classList.remove('active'); });
+        b.classList.add('active'); currentFilter = b.getAttribute('data-filter'); renderFeed();
+      });
+      document.getElementById('sendBtn').addEventListener('click', submitItem);
+
+      document.getElementById('feedGrid').addEventListener('click', function(e) {
+        if (mergeMode) {
+          var cardEl = e.target.closest('article[data-card-id]');
+          if (cardEl) { e.preventDefault(); toggleSelectForMerge(cardEl.getAttribute('data-card-id')); }
+          return;
+        }
+        var el = e.target.closest('[data-action]');
+        if (el) {
+          var act = el.getAttribute('data-action'), id = el.getAttribute('data-id'), idx = el.getAttribute('data-idx');
+          if (act === 'unlock') openCardUnlock(id);
+          else if (act === 'relock') relockCard(id);
+          else if (act === 'append') openAppendModal(id);
+          else if (act === 'toggleblur') toggleBlur(id);
+          else if (act === 'gallery') openImageGallery(id, idx);
+          else if (act === 'zip') downloadAllImages(id);
+          else if (act === 'viewfile') openFileViewer(id, Number(idx));
+          else if (act === 'viewlink') openLinkViewer(id);
+          else if (act === 'copy') copyItem(id);
+          else if (act === 'qr') openQrForItem(id);
+          else if (act === 'info') openInfoModal(id);
+          else if (act === 'pin') togglePin(id);
+          else if (act === 'edit') openEdit(id);
+          else if (act === 'delete') openDeleteModal(id);
+          return;
+        }
+        var blurBox = e.target.closest('.sensitive-blur');
+        if (blurBox) blurBox.classList.toggle('revealed');
+      });
+
+      document.getElementById('btnCloseInfo').addEventListener('click', function() { closeModal('infoModal'); });
+      document.getElementById('infoModal').addEventListener('click', function(e) { if (e.target === this) closeModal('infoModal'); });
+      document.getElementById('btnGalleryInfo').addEventListener('click', function() { if (galleryItemId) openInfoModal(galleryItemId, galleryIndex); });
+      document.getElementById('btnCancelDelete').addEventListener('click', function() { closeModal('deleteModal'); });
+      document.getElementById('btnConfirmDelete').addEventListener('click', function() {
+        if (!pendingDeleteId) return;
+        var id = pendingDeleteId; pendingDeleteId = null; closeModal('deleteModal'); executeDelete(id);
+      });
+
+      document.getElementById('btnCloseGallery').addEventListener('click', closeGallery);
+      document.getElementById('galleryPrevBtn').addEventListener('click', function(e) { e.stopPropagation(); stepGallery(-1); });
+      document.getElementById('galleryNextBtn').addEventListener('click', function(e) { e.stopPropagation(); stepGallery(1); });
+      document.getElementById('galleryBottom').addEventListener('click', function(e) {
+        var b = e.target.closest('[data-gallery-zip]'); if (b) downloadAllImages(b.getAttribute('data-gallery-zip'));
+      });
+      var gs = document.getElementById('galleryStage');
+      gs.addEventListener('touchstart', function(e) { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+      gs.addEventListener('touchend', function(e) { var d = e.changedTouches[0].screenX - touchStartX; if (Math.abs(d) > 45) stepGallery(d < 0 ? 1 : -1); }, { passive: true });
+
+      document.getElementById('btnCloseViewer').addEventListener('click', closeViewer);
+      document.getElementById('viewerModal').addEventListener('click', function(e) { if (e.target === this) closeViewer(); });
+      document.getElementById('btnCloseQr').addEventListener('click', function() { closeModal('qrModal'); });
+      ['qrModal', 'deleteModal', 'editModal', 'pinModal'].forEach(function(id) {
+        document.getElementById(id).addEventListener('click', function(e) { if (e.target === this) closeModal(id); });
+      });
+
+      document.getElementById('btnCancelEdit').addEventListener('click', function() { closeModal('editModal'); });
+      document.getElementById('btnSaveEdit').addEventListener('click', async function() {
+        var id = document.getElementById('editItemId').value;
+        var title = document.getElementById('editTitle').value;
+        var content = document.getElementById('editContent').value;
+        var isLocked = document.getElementById('editLockToggle').classList.contains('active');
+        closeModal('editModal');
+        var item = allItems.find(function(i) { return i.id === id; });
+        if (item) { item.title = title; item.content = content; item.isLocked = isLocked; if (isLocked) item.isUnlocked = true; renderFeed(); }
+        try { await callApi('updateItem', { pin: currentPin, itemId: id, updates: { title: title, content: content, isLocked: isLocked } }); showToast('บันทึกการแก้ไขแล้ว'); }
+        catch (err) { showToast('แก้ไขไม่สำเร็จ: ' + err.message); }
+      });
+
+      document.getElementById('btnCancelPin').addEventListener('click', function() { closeModal('pinModal'); });
+      document.getElementById('btnSavePin').addEventListener('click', async function() {
+        var oldPin = document.getElementById('oldPinInput').value.trim(), newPin = document.getElementById('newPinInput').value.trim();
+        try {
+          await callApi('changeAppPin', { oldPin: oldPin, newPin: newPin });
+          currentPin = newPin; safeSessionSet('dropzone_pin', newPin); closeModal('pinModal'); showToast('เปลี่ยนรหัส PIN เรียบร้อยแล้ว');
+        } catch (err) { showToast(err.message); }
+      });
+
+      window.addEventListener('keydown', function(e) {
+        if (document.getElementById('lockScreen').style.display !== 'none') {
+          if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pressNum(e.key); }
+          else if (e.key === 'Backspace') { e.preventDefault(); backspacePin(); }
+          return;
+        }
+        if (document.getElementById('cardUnlockModal').classList.contains('show')) {
+          if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pressCardNum(e.key); }
+          else if (e.key === 'Backspace') { e.preventDefault(); backspaceCardPin(); }
+          else if (e.key === 'Escape') { e.preventDefault(); closeModal('cardUnlockModal'); }
+          return;
+        }
+        if (document.getElementById('infoModal').classList.contains('show')) { if (e.key === 'Escape') { e.preventDefault(); closeModal('infoModal'); } return; }
+        if (document.getElementById('galleryModal').classList.contains('show')) {
+          if (e.key === 'ArrowLeft') { e.preventDefault(); stepGallery(-1); }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); stepGallery(1); }
+          else if (e.key === 'Escape') { e.preventDefault(); closeGallery(); }
+          return;
+        }
+        if (e.key === 'Escape') {
+          if (mergeMode) { exitMergeMode(); renderFeed(); }
+          closeViewer(); closeMobileComposer();
+          ['appendModal', 'deleteModal', 'qrModal', 'editModal', 'pinModal'].forEach(closeModal);
+        }
+      });
+
+      window.addEventListener('paste', function(e) {
+        if (!currentPin) return;
+        var items = (e.clipboardData || {}).items || [], files = [];
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].kind === 'file') { var f = items[i].getAsFile(); if (f) files.push(f); }
+        }
+        if (files.length > 0) {
+          handleFileSelect(files);
+          if (window.innerWidth <= 900) openMobileComposer();
+          showToast('วางไฟล์จากคลิปบอร์ดแล้ว ' + files.length + ' ไฟล์');
+        }
+      });
+
+      var cp = document.getElementById('composerPanel');
+      ['dragenter', 'dragover'].forEach(function(ev) { cp.addEventListener(ev, function(e) { e.preventDefault(); cp.classList.add('drag-over'); }); });
+      ['dragleave', 'drop'].forEach(function(ev) { cp.addEventListener(ev, function(e) { e.preventDefault(); cp.classList.remove('drag-over'); }); });
+      cp.addEventListener('drop', function(e) { if (e.dataTransfer && e.dataTransfer.files.length > 0) handleFileSelect(e.dataTransfer.files); });
+
+      document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible' && currentPin && !isAnyModalOpen() && !mergeMode) loadItems(false, true);
+      });
+
+      // รองรับ URL Parameter (?add=... หรือ ?text=...) สำหรับ Apple Shortcuts
+      try {
+        var sp = new URLSearchParams(window.location.search);
+        var quick = sp.get('add') || sp.get('text') || '';
+        if (quick.trim()) document.getElementById('contentInput').value = quick.trim();
+      } catch (e) {}
+
+      if (currentPin) unlockSuccess();
+      else setTimeout(focusDesktopPinTrap, 100);
+    })();
+  </script>
+</body>
+</html>
