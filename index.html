@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Dropzone" />
   <meta name="theme-color" content="#090e1f" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icon.png" />
-  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%23007aff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M32 14v22m0 0l-9-9m9 9l9-9M16 40v4a4 4 0 004 4h24a4 4 0 004-4v-4' stroke='%23fff' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -700,9 +700,7 @@
 
   <script>
     (function() {
-      // ======= นำ Web App URL ของ Google Apps Script มาวางตรงนี้ =======
       var GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzBvSsRYy3duFuaj8SXIsLUCDF3J2ofNtW3Mq89RN4duS7KAblpnEidpnyKDXQr0BzPNw/exec';
-      // ================================================================
 
       async function callApi(action, params) {
         if (!GAS_API_URL || GAS_API_URL.indexOf('http') !== 0) {
@@ -1597,7 +1595,6 @@
         if (document.visibilityState === 'visible' && currentPin && !isAnyModalOpen() && !mergeMode) loadItems(false, true);
       });
 
-      // รองรับ URL Parameter (?add=... หรือ ?text=...) สำหรับ Apple Shortcuts
       try {
         var sp = new URLSearchParams(window.location.search);
         var quick = sp.get('add') || sp.get('text') || '';
