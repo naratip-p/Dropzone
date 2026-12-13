@@ -193,13 +193,27 @@
     .tag-chip { padding: 5px 11px; border-radius: 999px; font-size: 12px; background: var(--glass-bg-strong); border: 1px solid var(--glass-border); color: var(--text-main); }
     .tag-chip.active { background: var(--text-main); color: var(--bg-1); font-weight: 600; }
 
-    /* Filter Bar & Feed */
+    /* Filter Bar & Masonry Feed */
     .filter-bar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; scrollbar-width: none; max-width: 100%; }
     .filter-bar::-webkit-scrollbar { display: none; }
     .filter-pill { padding: 8px 15px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; color: var(--text-main); flex-shrink: 0; }
     .filter-pill.active { background: var(--accent); color: #fff; border-color: transparent; }
 
-    .feed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; width: 100%; min-width: 0; align-items: start; }
+    .feed-grid {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      width: 100%;
+      min-width: 0;
+    }
+    .masonry-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
     .card {
       padding: 16px; border-radius: var(--radius-lg); display: flex; flex-direction: column;
       gap: 10px; min-width: 0; max-width: 100%; overflow: hidden; position: relative;
@@ -289,6 +303,13 @@
       background: var(--accent-glow); color: var(--accent); text-decoration: none; white-space: nowrap;
     }
     .file-pill-btn:hover { background: var(--accent); color: #fff; }
+    .files-expand-btn {
+      width: 100%; margin-top: 6px; padding: 7px 12px; border-radius: var(--radius-sm);
+      background: var(--glass-bg); border: 1px dashed var(--glass-border);
+      color: var(--text-sub); font-size: 12px; font-weight: 600;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .files-expand-btn:hover { background: var(--glass-bg-strong); color: var(--accent); border-color: var(--accent); }
 
     .card-actions { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid var(--glass-border); gap: 6px; flex-wrap: wrap; }
     .action-left, .action-right { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
@@ -410,7 +431,8 @@
         box-shadow: 0 4px 12px var(--accent-glow);
       }
       .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-      .feed-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .feed-grid { gap: 12px; }
+      .masonry-col { gap: 12px; }
       .composer-backdrop.show { display: block; position: fixed; inset: 0; z-index: 140; background: rgba(8, 12, 24, 0.52); backdrop-filter: blur(8px); }
       .composer-panel {
         display: none; position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 150;
@@ -732,6 +754,8 @@
       var selectedTag = '#ทั่วไป', currentFilter = 'all', pendingDeleteId = null;
       var appendTargetId = null, mergeMode = false, selectedMergeIds = [];
       var unlockTargetId = null, cardPinBuffer = '', isUnlockingCard = false;
+      var expandedFileCards = {};
+      var lastMasonryCols = 0;
       var galleryImages = [], galleryItemId = null, galleryIndex = 0, touchStartX = 0, toastTimer = null;
 
       var deviceLabel = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop';
@@ -770,6 +794,10 @@
         var m = String(name || '').match(/\.([a-zA-Z0-9]+)$/);
         if (m) return m[1].toUpperCase();
         return (mime && mime.indexOf('/') !== -1) ? mime.split('/')[1].toUpperCase() : 'FILE';
+      }
+      function isVideoFile(file) {
+        var mime = String(file.mimeType || '').toLowerCase(), name = String(file.name || '').toLowerCase();
+        return mime.indexOf('video/') === 0 || /\.(mp4|mov|webm|mkv)$/.test(name);
       }
       function getFileIcon(mime, name) {
         mime = String(mime || '').toLowerCase(); name = String(name || '').toLowerCase();
@@ -1180,33 +1208,64 @@
         document.getElementById('infoModal').classList.add('show');
       }
 
-      /* --- ZIP & Gallery & Viewer --- */
-      async function downloadAllImages(itemId) {
-        var item = allItems.find(function(x) { return x.id === itemId; });
-        if (!item) return;
-        var images = (item.files || []).filter(function(f) { return f.isImage; });
-        if (images.length === 0) return;
-        try {
-          showProgress('กำลังรวมไฟล์...', 5);
-          var session = await callApi('getUploadSession', { pin: currentPin });
-          var zip = new JSZip();
-          for (var i = 0; i < images.length; i++) {
-            var img = images[i];
-            showProgress('กำลังรวมไฟล์...', Math.round(((i + 0.5) / images.length) * 80) + 5);
-            var res = await fetch('https://www.googleapis.com/drive/v3/files/' + img.id + '?alt=media', { headers: { 'Authorization': 'Bearer ' + session.token } });
-            if (!res.ok) throw new Error('ดึงไฟล์ ' + img.name + ' ไม่สำเร็จ');
-            zip.file(img.name || ('image_' + (i + 1) + '.jpg'), await res.blob());
-          }
-          showProgress('กำลังสร้างไฟล์ ZIP...', 92);
-          var zipBlob = await zip.generateAsync({ type: 'blob' });
-          var a = document.createElement('a'); a.href = URL.createObjectURL(zipBlob);
-          a.download = 'Dropzone_' + images.length + '_Photos.zip';
-          document.body.appendChild(a); a.click(); a.remove();
-          setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
-          showProgress('ดาวน์โหลดพร้อมแล้ว', 100); setTimeout(hideProgress, 600);
-        } catch (err) { hideProgress(); showToast('รวมไฟล์ไม่สำเร็จ: ' + err.message); }
+      /* --- Unified ZIP Downloader (Images & Videos/Docs with STORE mode) --- */
+      function getUniqueZipName(name, usedNames, fallbackPrefix, idx) {
+        var baseName = name || (fallbackPrefix + '_' + (idx + 1));
+        if (!usedNames[baseName]) { usedNames[baseName] = 1; return baseName; }
+        var dot = baseName.lastIndexOf('.');
+        var stem = dot > 0 ? baseName.slice(0, dot) : baseName;
+        var ext = dot > 0 ? baseName.slice(dot) : '';
+        var n = usedNames[baseName]++;
+        return stem + '_' + n + ext;
       }
 
+      async function downloadFilesAsZip(itemId, mode) {
+        var item = allItems.find(function(x) { return x.id === itemId; });
+        if (!item) return;
+        var allFiles = item.files || [];
+        var targetFiles = mode === 'images'
+          ? allFiles.filter(function(f) { return f.isImage; })
+          : allFiles.filter(function(f) { return !f.isImage; });
+        if (targetFiles.length === 0) return;
+
+        var label = mode === 'images' ? 'รูปภาพ' : 'ไฟล์/วิดีโอ';
+        var suffix = mode === 'images' ? 'Photos' : 'Files';
+
+        try {
+          showProgress('กำลังเตรียม' + label + ' (' + targetFiles.length + ' ไฟล์)...', 5);
+          var session = await callApi('getUploadSession', { pin: currentPin });
+          var zip = new JSZip();
+          var usedNames = {};
+
+          for (var i = 0; i < targetFiles.length; i++) {
+            var f = targetFiles[i];
+            showProgress('กำลังดึงไฟล์ ' + (i + 1) + ' / ' + targetFiles.length + '...', Math.round(((i + 0.5) / targetFiles.length) * 80) + 5);
+            var res = await fetch('https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media', {
+              headers: { 'Authorization': 'Bearer ' + session.token }
+            });
+            if (!res.ok) throw new Error('ดึงไฟล์ ' + f.name + ' ไม่สำเร็จ');
+            var safeName = getUniqueZipName(f.name, usedNames, mode === 'images' ? 'image' : 'file', i);
+            zip.file(safeName, await res.blob(), { compression: 'STORE' });
+          }
+
+          showProgress('กำลังรวมไฟล์ ZIP...', 92);
+          var zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(zipBlob);
+          a.download = 'Dropzone_' + targetFiles.length + '_' + suffix + '.zip';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
+          showProgress('ดาวน์โหลดพร้อมแล้ว', 100);
+          setTimeout(hideProgress, 600);
+        } catch (err) {
+          hideProgress();
+          showToast('รวมไฟล์ไม่สำเร็จ: ' + err.message);
+        }
+      }
+
+      /* --- Gallery & Viewer --- */
       function openImageGallery(itemId, startIdx) {
         var item = allItems.find(function(x) { return x.id === itemId; });
         if (!item) return;
@@ -1251,7 +1310,129 @@
       }
       function closeViewer() { document.getElementById('viewerModal').classList.remove('show'); document.getElementById('viewerBody').innerHTML = ''; }
 
-      /* --- Render Feed --- */
+      /* --- Masonry Helpers & Card Builder --- */
+      function getMasonryColCount() {
+        if (window.innerWidth <= 900) return 1;
+        var grid = document.getElementById('feedGrid');
+        var w = (grid && grid.clientWidth) || (window.innerWidth - 420);
+        if (w >= 960) return 3;
+        if (w >= 580) return 2;
+        return 1;
+      }
+
+      function estimateCardWeight(item) {
+        if (item.isLocked && !item.isUnlocked) return 180;
+        var h = 110;
+        if (item.type === 'link') h += 64;
+        else if (item.content) h += Math.min(260, 28 + Math.ceil(item.content.length / 42) * 22);
+        var files = item.files || [];
+        var images = files.filter(function(f) { return f.isImage; });
+        var docs = files.filter(function(f) { return !f.isImage; });
+        if (images.length === 1) h += 240;
+        else if (images.length === 2) h += 190;
+        else if (images.length >= 3) h += 310;
+        if (docs.length > 0) {
+          var shown = expandedFileCards[item.id] ? docs.length : Math.min(docs.length, 3);
+          h += shown * 48 + (docs.length > 3 ? 38 : 0) + (docs.length > 1 ? 30 : 0);
+        }
+        return h;
+      }
+
+      function buildFileRowHtml(itemId, entry) {
+        return '<div class="file-row"><span class="file-name-wrap">' + getFileIcon(entry.f.mimeType, entry.f.name) + ' ' + escapeHtml(entry.f.name) + ' (' + formatSize(entry.f.size) + ')</span>' +
+          '<div class="file-row-actions"><button type="button" class="file-pill-btn" data-action="viewfile" data-id="' + escapeHtml(itemId) + '" data-idx="' + entry.idx + '">ดูไฟล์</button>' +
+          '<a class="file-pill-btn" href="' + escapeHtml(entry.f.url) + '" target="_blank" rel="noopener">โหลด</a></div></div>';
+      }
+
+      function buildCardHtml(item) {
+        var mergeClasses = (mergeMode ? ' merge-selectable' : '') + (selectedMergeIds.indexOf(item.id) !== -1 ? ' merge-selected' : '');
+        var mergeCheckHtml = mergeMode ? '<div class="merge-check">✓</div>' : '';
+
+        if (item.isLocked && !item.isUnlocked) {
+          return '<article class="card glass ' + (item.isPinned ? 'pinned' : '') + mergeClasses + '" data-card-id="' + escapeHtml(item.id) + '">' + mergeCheckHtml +
+            '<div class="card-head"><div class="badge-group">' +
+              '<span class="badge">' + (item.device === 'Mobile' ? '📱 ' : '💻 ') + escapeHtml(item.device) + '</span>' +
+              '<span class="badge">' + escapeHtml(item.tag) + '</span><span class="badge badge-lock">🔒 ล็อก</span>' +
+              (item.isPinned ? '<span class="badge badge-pin">📌</span>' : '') +
+            '</div><span>' + formatTime(item.createdAt) + '</span></div>' +
+            '<div class="locked-box" data-action="unlock" data-id="' + escapeHtml(item.id) + '"><div class="locked-icon">🔐</div><div class="locked-title">การ์ดนี้ถูกล็อกไว้</div><div class="locked-sub">แตะเพื่อใส่รหัส PIN 4 หลักเพื่อเปิดดู</div></div>' +
+            '<div class="card-actions"><div class="action-left"><button type="button" class="mini-btn" data-action="unlock" data-id="' + escapeHtml(item.id) + '">🔓 ปลดล็อก</button></div>' +
+            '<div class="action-right"><button type="button" class="mini-btn danger" title="ลบ" data-action="delete" data-id="' + escapeHtml(item.id) + '">✕</button></div></div></article>';
+        }
+
+        var blurClass = item.isSensitive ? 'sensitive-blur' : '';
+        var files = item.files || [], images = files.filter(function(f) { return f.isImage; }), docs = [];
+        files.forEach(function(f, idx) { if (!f.isImage) docs.push({ f: f, idx: idx }); });
+        var embedInfo = item.type === 'link' ? getEmbedUrlFromLink(item.content) : null;
+
+        var bodyHtml = '';
+        if (item.type === 'link') {
+          bodyHtml += '<a class="link-box" href="' + escapeHtml(item.content) + '" target="_blank" rel="noopener">' +
+            (item.favicon ? '<img src="' + escapeHtml(item.favicon) + '" />' : '🔗') +
+            '<div class="link-meta"><div class="link-title">' + escapeHtml(item.title || item.content) + '</div><div class="link-url">' + escapeHtml(item.content) + '</div></div></a>';
+        } else if (item.content) {
+          bodyHtml += '<p class="text-content">' + escapeHtml(item.content) + '</p>';
+        }
+
+        if (images.length > 0) {
+          var vc = Math.min(images.length, 4), ex = images.length - 4;
+          var tSize = images.reduce(function(s, im) { return s + (Number(im.size) || 0); }, 0);
+          bodyHtml += '<div class="img-grid count-' + vc + '" style="margin-top:8px;">';
+          for (var i = 0; i < vc; i++) {
+            bodyHtml += '<div class="img-cell" data-action="gallery" data-id="' + escapeHtml(item.id) + '" data-idx="' + i + '">' +
+              '<img src="' + escapeHtml(images[i].thumbUrl) + '" loading="lazy" />' +
+              (i === 3 && ex > 0 ? '<div class="img-more-overlay">+' + ex + '</div>' : '') + '</div>';
+          }
+          bodyHtml += '</div><div class="album-bar">' + (images.length > 1
+            ? '<span>🖼️ ' + images.length + ' รูป • ' + formatSize(tSize) + '</span><button type="button" class="file-pill-btn" data-action="zip" data-id="' + escapeHtml(item.id) + '">📥 โหลดทั้งหมด</button>'
+            : '<span>🖼️ ' + formatSize(tSize) + '</span><a class="file-pill-btn" href="' + escapeHtml(images[0].url) + '" target="_blank" rel="noopener">โหลดรูป</a>') + '</div>';
+        }
+
+        if (docs.length > 0) {
+          var isExpanded = Boolean(expandedFileCards[item.id]);
+          var visibleDocs = isExpanded ? docs : docs.slice(0, 3);
+          visibleDocs.forEach(function(e) { bodyHtml += buildFileRowHtml(item.id, e); });
+
+          if (docs.length > 3) {
+            bodyHtml += '<button type="button" class="files-expand-btn" data-action="togglefiles" data-id="' + escapeHtml(item.id) + '">' +
+              (isExpanded ? 'ย่อรายการไฟล์ ▴' : 'ดูเพิ่มอีก ' + (docs.length - 3) + ' ไฟล์ ▾') + '</button>';
+          }
+
+          if (docs.length > 1) {
+            var totalDocSize = docs.reduce(function(s, e) { return s + (Number(e.f.size) || 0); }, 0);
+            var allVid = docs.every(function(e) { return isVideoFile(e.f); });
+            bodyHtml += '<div class="album-bar"><span>' + (allVid ? '🎬 ' : '📎 ') + docs.length + ' ไฟล์ • ' + formatSize(totalDocSize) + '</span>' +
+              '<button type="button" class="file-pill-btn" data-action="zipdocs" data-id="' + escapeHtml(item.id) + '">📥 โหลดทั้งหมด</button></div>';
+          }
+        }
+
+        if (item.type !== 'link' && item.title) bodyHtml += '<div class="card-caption">' + escapeHtml(item.title) + '</div>';
+
+        var copyTarget = item.content || (files[0] ? files[0].viewUrl : ''), leftBtns = '';
+        if (embedInfo) leftBtns += '<button type="button" class="mini-btn" data-action="viewlink" data-id="' + escapeHtml(item.id) + '">▶ พรีวิว</button>';
+        if (copyTarget) leftBtns += '<button type="button" class="mini-btn" data-action="copy" data-id="' + escapeHtml(item.id) + '">คัดลอก</button><button type="button" class="mini-btn" data-action="qr" data-id="' + escapeHtml(item.id) + '">QR</button>';
+
+        return '<article class="card glass ' + (item.isPinned ? 'pinned' : '') + mergeClasses + '" data-card-id="' + escapeHtml(item.id) + '">' + mergeCheckHtml +
+          '<div class="card-head"><div class="badge-group">' +
+            '<span class="badge">' + (item.device === 'Mobile' ? '📱 ' : '💻 ') + escapeHtml(item.device) + '</span>' +
+            '<span class="badge">' + escapeHtml(item.tag) + '</span>' +
+            (item.isPinned ? '<span class="badge badge-pin">📌</span>' : '') +
+            (item.isLocked ? '<span class="badge badge-lock">🔓</span>' : '') +
+            (item.burnAfterCopy ? '<span class="badge badge-burn">🔥</span>' : '') +
+          '</div><span>' + formatTime(item.createdAt) + '</span></div>' +
+          '<div class="card-body ' + blurClass + '" id="body_' + escapeHtml(item.id) + '">' + bodyHtml + '</div>' +
+          '<div class="card-actions"><div class="action-left">' + leftBtns + '</div><div class="action-right">' +
+            '<button type="button" class="mini-btn" title="เพิ่มไฟล์" data-action="append" data-id="' + escapeHtml(item.id) + '">＋📎</button>' +
+            '<button type="button" class="mini-btn ' + (item.isSensitive ? 'active' : '') + '" title="ซ่อน/เบลอ" data-action="toggleblur" data-id="' + escapeHtml(item.id) + '">👁</button>' +
+            '<button type="button" class="mini-btn mini-info-btn" title="รายละเอียด" data-action="info" data-id="' + escapeHtml(item.id) + '">' + INFO_SVG + '</button>' +
+            (item.isLocked ? '<button type="button" class="mini-btn" title="ล็อกกลับ" data-action="relock" data-id="' + escapeHtml(item.id) + '">🔒</button>' : '') +
+            '<button type="button" class="mini-btn" title="ปักหมุด" data-action="pin" data-id="' + escapeHtml(item.id) + '">' + (item.isPinned ? 'เลิกปัก' : '📌') + '</button>' +
+            '<button type="button" class="mini-btn" title="แก้ไข" data-action="edit" data-id="' + escapeHtml(item.id) + '">✎</button>' +
+            '<button type="button" class="mini-btn danger" title="ลบ" data-action="delete" data-id="' + escapeHtml(item.id) + '">✕</button>' +
+          '</div></div></article>';
+      }
+
+      /* --- Render Masonry Feed --- */
       function renderFeed() {
         var q = document.getElementById('searchInput').value.trim().toLowerCase();
         var filtered = allItems.filter(function(item) {
@@ -1268,83 +1449,26 @@
 
         var grid = document.getElementById('feedGrid');
         if (filtered.length === 0) {
-          grid.innerHTML = '<div class="glass" style="grid-column:1/-1;padding:40px;text-align:center;border-radius:var(--radius-lg);color:var(--text-sub);">ยังไม่มีรายการในหมวดนี้</div>';
+          grid.innerHTML = '<div class="glass" style="width:100%;padding:40px;text-align:center;border-radius:var(--radius-lg);color:var(--text-sub);">ยังไม่มีรายการในหมวดนี้</div>';
           return;
         }
 
-        grid.innerHTML = filtered.map(function(item) {
-          var mergeClasses = (mergeMode ? ' merge-selectable' : '') + (selectedMergeIds.indexOf(item.id) !== -1 ? ' merge-selected' : '');
-          var mergeCheckHtml = mergeMode ? '<div class="merge-check">✓</div>' : '';
+        var colCount = getMasonryColCount();
+        lastMasonryCols = colCount;
+        var colBuckets = [], colHeights = [];
+        for (var c = 0; c < colCount; c++) { colBuckets.push([]); colHeights.push(0); }
 
-          if (item.isLocked && !item.isUnlocked) {
-            return '<article class="card glass ' + (item.isPinned ? 'pinned' : '') + mergeClasses + '" data-card-id="' + escapeHtml(item.id) + '">' + mergeCheckHtml +
-              '<div class="card-head"><div class="badge-group">' +
-                '<span class="badge">' + (item.device === 'Mobile' ? '📱 ' : '💻 ') + escapeHtml(item.device) + '</span>' +
-                '<span class="badge">' + escapeHtml(item.tag) + '</span><span class="badge badge-lock">🔒 ล็อก</span>' +
-                (item.isPinned ? '<span class="badge badge-pin">📌</span>' : '') +
-              '</div><span>' + formatTime(item.createdAt) + '</span></div>' +
-              '<div class="locked-box" data-action="unlock" data-id="' + escapeHtml(item.id) + '"><div class="locked-icon">🔐</div><div class="locked-title">การ์ดนี้ถูกล็อกไว้</div><div class="locked-sub">แตะเพื่อใส่รหัส PIN 4 หลักเพื่อเปิดดู</div></div>' +
-              '<div class="card-actions"><div class="action-left"><button type="button" class="mini-btn" data-action="unlock" data-id="' + escapeHtml(item.id) + '">🔓 ปลดล็อก</button></div>' +
-              '<div class="action-right"><button type="button" class="mini-btn danger" title="ลบ" data-action="delete" data-id="' + escapeHtml(item.id) + '">✕</button></div></div></article>';
+        filtered.forEach(function(item) {
+          var shortest = 0;
+          for (var i = 1; i < colCount; i++) {
+            if (colHeights[i] < colHeights[shortest]) shortest = i;
           }
+          colBuckets[shortest].push(buildCardHtml(item));
+          colHeights[shortest] += estimateCardWeight(item);
+        });
 
-          var blurClass = item.isSensitive ? 'sensitive-blur' : '';
-          var files = item.files || [], images = files.filter(function(f) { return f.isImage; }), docs = [];
-          files.forEach(function(f, idx) { if (!f.isImage) docs.push({ f: f, idx: idx }); });
-          var embedInfo = item.type === 'link' ? getEmbedUrlFromLink(item.content) : null;
-
-          var bodyHtml = '';
-          if (item.type === 'link') {
-            bodyHtml += '<a class="link-box" href="' + escapeHtml(item.content) + '" target="_blank" rel="noopener">' +
-              (item.favicon ? '<img src="' + escapeHtml(item.favicon) + '" />' : '🔗') +
-              '<div class="link-meta"><div class="link-title">' + escapeHtml(item.title || item.content) + '</div><div class="link-url">' + escapeHtml(item.content) + '</div></div></a>';
-          } else if (item.content) {
-            bodyHtml += '<p class="text-content">' + escapeHtml(item.content) + '</p>';
-          }
-
-          if (images.length > 0) {
-            var vc = Math.min(images.length, 4), ex = images.length - 4;
-            var tSize = images.reduce(function(s, im) { return s + (Number(im.size) || 0); }, 0);
-            bodyHtml += '<div class="img-grid count-' + vc + '" style="margin-top:8px;">';
-            for (var i = 0; i < vc; i++) {
-              bodyHtml += '<div class="img-cell" data-action="gallery" data-id="' + escapeHtml(item.id) + '" data-idx="' + i + '">' +
-                '<img src="' + escapeHtml(images[i].thumbUrl) + '" loading="lazy" />' +
-                (i === 3 && ex > 0 ? '<div class="img-more-overlay">+' + ex + '</div>' : '') + '</div>';
-            }
-            bodyHtml += '</div><div class="album-bar">' + (images.length > 1
-              ? '<span>🖼️ ' + images.length + ' รูป • ' + formatSize(tSize) + '</span><button type="button" class="file-pill-btn" data-action="zip" data-id="' + escapeHtml(item.id) + '">📥 โหลดทั้งหมด</button>'
-              : '<span>🖼️ ' + formatSize(tSize) + '</span><a class="file-pill-btn" href="' + escapeHtml(images[0].url) + '" target="_blank" rel="noopener">โหลดรูป</a>') + '</div>';
-          }
-
-          docs.forEach(function(e) {
-            bodyHtml += '<div class="file-row"><span class="file-name-wrap">' + getFileIcon(e.f.mimeType, e.f.name) + ' ' + escapeHtml(e.f.name) + ' (' + formatSize(e.f.size) + ')</span>' +
-              '<div class="file-row-actions"><button type="button" class="file-pill-btn" data-action="viewfile" data-id="' + escapeHtml(item.id) + '" data-idx="' + e.idx + '">ดูไฟล์</button>' +
-              '<a class="file-pill-btn" href="' + escapeHtml(e.f.url) + '" target="_blank" rel="noopener">โหลด</a></div></div>';
-          });
-          if (item.type !== 'link' && item.title) bodyHtml += '<div class="card-caption">' + escapeHtml(item.title) + '</div>';
-
-          var copyTarget = item.content || (files[0] ? files[0].viewUrl : ''), leftBtns = '';
-          if (embedInfo) leftBtns += '<button type="button" class="mini-btn" data-action="viewlink" data-id="' + escapeHtml(item.id) + '">▶ พรีวิว</button>';
-          if (copyTarget) leftBtns += '<button type="button" class="mini-btn" data-action="copy" data-id="' + escapeHtml(item.id) + '">คัดลอก</button><button type="button" class="mini-btn" data-action="qr" data-id="' + escapeHtml(item.id) + '">QR</button>';
-
-          return '<article class="card glass ' + (item.isPinned ? 'pinned' : '') + mergeClasses + '" data-card-id="' + escapeHtml(item.id) + '">' + mergeCheckHtml +
-            '<div class="card-head"><div class="badge-group">' +
-              '<span class="badge">' + (item.device === 'Mobile' ? '📱 ' : '💻 ') + escapeHtml(item.device) + '</span>' +
-              '<span class="badge">' + escapeHtml(item.tag) + '</span>' +
-              (item.isPinned ? '<span class="badge badge-pin">📌</span>' : '') +
-              (item.isLocked ? '<span class="badge badge-lock">🔓</span>' : '') +
-              (item.burnAfterCopy ? '<span class="badge badge-burn">🔥</span>' : '') +
-            '</div><span>' + formatTime(item.createdAt) + '</span></div>' +
-            '<div class="card-body ' + blurClass + '" id="body_' + escapeHtml(item.id) + '">' + bodyHtml + '</div>' +
-            '<div class="card-actions"><div class="action-left">' + leftBtns + '</div><div class="action-right">' +
-              '<button type="button" class="mini-btn" title="เพิ่มไฟล์" data-action="append" data-id="' + escapeHtml(item.id) + '">＋📎</button>' +
-              '<button type="button" class="mini-btn ' + (item.isSensitive ? 'active' : '') + '" title="ซ่อน/เบลอ" data-action="toggleblur" data-id="' + escapeHtml(item.id) + '">👁</button>' +
-              '<button type="button" class="mini-btn mini-info-btn" title="รายละเอียด" data-action="info" data-id="' + escapeHtml(item.id) + '">' + INFO_SVG + '</button>' +
-              (item.isLocked ? '<button type="button" class="mini-btn" title="ล็อกกลับ" data-action="relock" data-id="' + escapeHtml(item.id) + '">🔒</button>' : '') +
-              '<button type="button" class="mini-btn" title="ปักหมุด" data-action="pin" data-id="' + escapeHtml(item.id) + '">' + (item.isPinned ? 'เลิกปัก' : '📌') + '</button>' +
-              '<button type="button" class="mini-btn" title="แก้ไข" data-action="edit" data-id="' + escapeHtml(item.id) + '">✎</button>' +
-              '<button type="button" class="mini-btn danger" title="ลบ" data-action="delete" data-id="' + escapeHtml(item.id) + '">✕</button>' +
-            '</div></div></article>';
+        grid.innerHTML = colBuckets.map(function(cards) {
+          return '<div class="masonry-col">' + cards.join('') + '</div>';
         }).join('');
       }
 
@@ -1483,8 +1607,10 @@
           else if (act === 'relock') relockCard(id);
           else if (act === 'append') openAppendModal(id);
           else if (act === 'toggleblur') toggleBlur(id);
+          else if (act === 'togglefiles') { expandedFileCards[id] = !expandedFileCards[id]; renderFeed(); }
           else if (act === 'gallery') openImageGallery(id, idx);
-          else if (act === 'zip') downloadAllImages(id);
+          else if (act === 'zip') downloadFilesAsZip(id, 'images');
+          else if (act === 'zipdocs') downloadFilesAsZip(id, 'docs');
           else if (act === 'viewfile') openFileViewer(id, Number(idx));
           else if (act === 'viewlink') openLinkViewer(id);
           else if (act === 'copy') copyItem(id);
@@ -1512,7 +1638,7 @@
       document.getElementById('galleryPrevBtn').addEventListener('click', function(e) { e.stopPropagation(); stepGallery(-1); });
       document.getElementById('galleryNextBtn').addEventListener('click', function(e) { e.stopPropagation(); stepGallery(1); });
       document.getElementById('galleryBottom').addEventListener('click', function(e) {
-        var b = e.target.closest('[data-gallery-zip]'); if (b) downloadAllImages(b.getAttribute('data-gallery-zip'));
+        var b = e.target.closest('[data-gallery-zip]'); if (b) downloadFilesAsZip(b.getAttribute('data-gallery-zip'), 'images');
       });
       var gs = document.getElementById('galleryStage');
       gs.addEventListener('touchstart', function(e) { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
@@ -1545,6 +1671,14 @@
           await callApi('changeAppPin', { oldPin: oldPin, newPin: newPin });
           currentPin = newPin; safeSessionSet('dropzone_pin', newPin); closeModal('pinModal'); showToast('เปลี่ยนรหัส PIN เรียบร้อยแล้ว');
         } catch (err) { showToast(err.message); }
+      });
+
+      var resizeTimer = null;
+      window.addEventListener('resize', function() {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function() {
+          if (currentPin && allItems.length > 0 && getMasonryColCount() !== lastMasonryCols) renderFeed();
+        }, 150);
       });
 
       window.addEventListener('keydown', function(e) {
