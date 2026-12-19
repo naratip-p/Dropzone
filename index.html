@@ -199,20 +199,8 @@
     .filter-pill { padding: 8px 15px; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; color: var(--text-main); flex-shrink: 0; }
     .filter-pill.active { background: var(--accent); color: #fff; border-color: transparent; }
 
-    .feed-grid {
-      display: flex;
-      gap: 16px;
-      align-items: flex-start;
-      width: 100%;
-      min-width: 0;
-    }
-    .masonry-col {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
+    .feed-grid { display: flex; gap: 16px; align-items: flex-start; width: 100%; min-width: 0; }
+    .masonry-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 
     .card {
       padding: 16px; border-radius: var(--radius-lg); display: flex; flex-direction: column;
@@ -360,6 +348,8 @@
 
     .progress-track { width: 100%; height: 10px; border-radius: 999px; background: rgba(148, 163, 184, 0.25); overflow: hidden; margin: 16px 0 10px; }
     .progress-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #60a5fa); transition: width 0.16s ease; }
+    .progress-actions { display: none; margin-top: 16px; gap: 8px; flex-direction: column; align-items: stretch; }
+    .progress-actions.show { display: flex; }
 
     .delete-icon-ring {
       width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 50%;
@@ -623,12 +613,13 @@
     </div>
   </div>
 
-  <!-- Progress Modal -->
+  <!-- Progress & iOS Share Modal -->
   <div id="progressModal" class="modal-overlay" style="z-index: 400;">
     <div class="modal-box glass-strong" style="text-align:center;">
       <h3 id="progressTitle" style="margin:0;font-size:18px;">กำลังอัปโหลด...</h3>
       <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
       <div id="progressPercent" style="font-size:16px;font-weight:700;color:var(--accent);">0%</div>
+      <div id="progressActions" class="progress-actions"></div>
     </div>
   </div>
 
@@ -754,11 +745,14 @@
       var selectedTag = '#ทั่วไป', currentFilter = 'all', pendingDeleteId = null;
       var appendTargetId = null, mergeMode = false, selectedMergeIds = [];
       var unlockTargetId = null, cardPinBuffer = '', isUnlockingCard = false;
-      var expandedFileCards = {};
-      var lastMasonryCols = 0;
+      var expandedFileCards = {}, lastMasonryCols = 0;
+      var pendingShareFiles = [], pendingShareFallback = null;
       var galleryImages = [], galleryItemId = null, galleryIndex = 0, touchStartX = 0, toastTimer = null;
 
-      var deviceLabel = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop';
+      var isMobileDevice = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent);
+      var deviceLabel = isMobileDevice ? 'Mobile' : 'Desktop';
+      var supportsFileShare = isMobileDevice && typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
+
       document.getElementById('deviceIndicator').textContent = (deviceLabel === 'Mobile' ? '📱 ' : '💻 ') + deviceLabel;
       document.documentElement.setAttribute('data-theme', safeLocalGet('dropzone_theme', 'auto'));
 
@@ -798,6 +792,9 @@
       function isVideoFile(file) {
         var mime = String(file.mimeType || '').toLowerCase(), name = String(file.name || '').toLowerCase();
         return mime.indexOf('video/') === 0 || /\.(mp4|mov|webm|mkv)$/.test(name);
+      }
+      function isMediaFile(file) {
+        return Boolean(file && (file.isImage || isVideoFile(file)));
       }
       function getFileIcon(mime, name) {
         mime = String(mime || '').toLowerCase(); name = String(name || '').toLowerCase();
@@ -1050,13 +1047,97 @@
         });
       }
 
+      /* --- Progress & iOS Share Sheet Helpers --- */
       function showProgress(title, pct) {
         document.getElementById('progressTitle').textContent = title;
         document.getElementById('progressFill').style.width = pct + '%';
         document.getElementById('progressPercent').textContent = pct + '%';
+        var act = document.getElementById('progressActions');
+        act.innerHTML = '';
+        act.classList.remove('show');
         document.getElementById('progressModal').classList.add('show');
       }
-      function hideProgress() { document.getElementById('progressModal').classList.remove('show'); }
+      function hideProgress() {
+        pendingShareFiles = [];
+        pendingShareFallback = null;
+        var act = document.getElementById('progressActions');
+        act.innerHTML = '';
+        act.classList.remove('show');
+        document.getElementById('progressModal').classList.remove('show');
+      }
+
+      function showShareReadyModal(files, fallbackFn) {
+        pendingShareFiles = files;
+        pendingShareFallback = fallbackFn || null;
+        var countText = files.length > 1 ? ' (' + files.length + ' ไฟล์)' : '';
+        document.getElementById('progressTitle').textContent = 'พร้อมบันทึกลงคลังภาพ' + countText;
+        document.getElementById('progressFill').style.width = '100%';
+        document.getElementById('progressPercent').textContent = 'แตะปุ่มด้านล่าง แล้วเลือก "บันทึกภาพ/วิดีโอ"';
+
+        var act = document.getElementById('progressActions');
+        var html = '<button type="button" id="btnTriggerNativeShare" class="primary-btn" style="width:100%;">📲 แตะเพื่อบันทึกลงคลังภาพ' + countText + '</button>';
+        if (fallbackFn) {
+          html += '<button type="button" id="btnShareFallback" class="mini-btn glass" style="width:100%;padding:10px;">📥 ดาวน์โหลดเป็นไฟล์ปกติ / ZIP แทน</button>';
+        }
+        html += '<button type="button" id="btnCloseShareReady" class="mini-btn" style="width:100%;padding:9px;opacity:0.75;">ปิด</button>';
+        act.innerHTML = html;
+        act.classList.add('show');
+        document.getElementById('progressModal').classList.add('show');
+
+        document.getElementById('btnTriggerNativeShare').addEventListener('click', async function() {
+          try {
+            if (navigator.canShare && navigator.canShare({ files: pendingShareFiles })) {
+              await navigator.share({ files: pendingShareFiles });
+              hideProgress();
+            } else {
+              showToast('อุปกรณ์ไม่รองรับการแชร์ไฟล์ชุดนี้');
+              if (pendingShareFallback) { var fn = pendingShareFallback; hideProgress(); fn(); }
+            }
+          } catch (err) {
+            if (err && err.name === 'AbortError') { hideProgress(); }
+            else { showToast('เปิดเมนูแชร์ไม่สำเร็จ: ' + err.message); }
+          }
+        });
+        if (fallbackFn) {
+          document.getElementById('btnShareFallback').addEventListener('click', function() {
+            var fn = pendingShareFallback;
+            hideProgress();
+            if (fn) fn();
+          });
+        }
+        document.getElementById('btnCloseShareReady').addEventListener('click', hideProgress);
+      }
+
+      async function fetchDriveFileAsFileObj(f, token) {
+        var res = await fetch('https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!res.ok) throw new Error('ดึงไฟล์ ' + f.name + ' ไม่สำเร็จ');
+        var blob = await res.blob();
+        var mime = f.mimeType || blob.type || 'application/octet-stream';
+        return new File([blob], f.name || 'media_file', { type: mime });
+      }
+
+      async function saveSingleMediaToPhotos(itemId, fileIdx) {
+        var item = allItems.find(function(x) { return x.id === itemId; });
+        if (!item || !item.files || !item.files[fileIdx]) return;
+        var f = item.files[fileIdx];
+
+        if (!supportsFileShare) {
+          window.open(f.url, '_blank', 'noopener');
+          return;
+        }
+        try {
+          showProgress('กำลังเตรียมไฟล์...', 25);
+          var session = await callApi('getUploadSession', { pin: currentPin });
+          showProgress('กำลังดึงไฟล์จาก Drive...', 65);
+          var fileObj = await fetchDriveFileAsFileObj(f, session.token);
+          showShareReadyModal([fileObj], function() { window.open(f.url, '_blank', 'noopener'); });
+        } catch (err) {
+          hideProgress();
+          showToast('ดึงไฟล์ไม่สำเร็จ: ' + err.message);
+        }
+      }
 
       async function submitItem() {
         var content = document.getElementById('contentInput').value.trim();
@@ -1208,7 +1289,7 @@
         document.getElementById('infoModal').classList.add('show');
       }
 
-      /* --- Unified ZIP Downloader (Images & Videos/Docs with STORE mode) --- */
+      /* --- Unified Downloader: Web Share API on iPhone / ZIP on Desktop --- */
       function getUniqueZipName(name, usedNames, fallbackPrefix, idx) {
         var baseName = name || (fallbackPrefix + '_' + (idx + 1));
         if (!usedNames[baseName]) { usedNames[baseName] = 1; return baseName; }
@@ -1219,7 +1300,28 @@
         return stem + '_' + n + ext;
       }
 
-      async function downloadFilesAsZip(itemId, mode) {
+      async function createAndDownloadZip(fileObjs, suffix) {
+        try {
+          showProgress('กำลังรวมไฟล์ ZIP...', 85);
+          var zip = new JSZip(), usedNames = {};
+          fileObjs.forEach(function(fo, idx) {
+            zip.file(getUniqueZipName(fo.name, usedNames, 'file', idx), fo, { compression: 'STORE' });
+          });
+          var zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(zipBlob);
+          a.download = 'Dropzone_' + fileObjs.length + '_' + suffix + '.zip';
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
+          showProgress('ดาวน์โหลดพร้อมแล้ว', 100);
+          setTimeout(hideProgress, 600);
+        } catch (err) {
+          hideProgress();
+          showToast('สร้าง ZIP ไม่สำเร็จ: ' + err.message);
+        }
+      }
+
+      async function downloadFilesAsZip(itemId, mode, forceZip) {
         var item = allItems.find(function(x) { return x.id === itemId; });
         if (!item) return;
         var allFiles = item.files || [];
@@ -1230,35 +1332,23 @@
 
         var label = mode === 'images' ? 'รูปภาพ' : 'ไฟล์/วิดีโอ';
         var suffix = mode === 'images' ? 'Photos' : 'Files';
+        var allMedia = targetFiles.every(isMediaFile);
 
         try {
           showProgress('กำลังเตรียม' + label + ' (' + targetFiles.length + ' ไฟล์)...', 5);
           var session = await callApi('getUploadSession', { pin: currentPin });
-          var zip = new JSZip();
-          var usedNames = {};
+          var fetchedFiles = [];
 
           for (var i = 0; i < targetFiles.length; i++) {
-            var f = targetFiles[i];
             showProgress('กำลังดึงไฟล์ ' + (i + 1) + ' / ' + targetFiles.length + '...', Math.round(((i + 0.5) / targetFiles.length) * 80) + 5);
-            var res = await fetch('https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media', {
-              headers: { 'Authorization': 'Bearer ' + session.token }
-            });
-            if (!res.ok) throw new Error('ดึงไฟล์ ' + f.name + ' ไม่สำเร็จ');
-            var safeName = getUniqueZipName(f.name, usedNames, mode === 'images' ? 'image' : 'file', i);
-            zip.file(safeName, await res.blob(), { compression: 'STORE' });
+            fetchedFiles.push(await fetchDriveFileAsFileObj(targetFiles[i], session.token));
           }
 
-          showProgress('กำลังรวมไฟล์ ZIP...', 92);
-          var zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-          var a = document.createElement('a');
-          a.href = URL.createObjectURL(zipBlob);
-          a.download = 'Dropzone_' + targetFiles.length + '_' + suffix + '.zip';
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(function() { URL.revokeObjectURL(a.href); }, 5000);
-          showProgress('ดาวน์โหลดพร้อมแล้ว', 100);
-          setTimeout(hideProgress, 600);
+          if (!forceZip && supportsFileShare && allMedia) {
+            showShareReadyModal(fetchedFiles, function() { createAndDownloadZip(fetchedFiles, suffix); });
+          } else {
+            await createAndDownloadZip(fetchedFiles, suffix);
+          }
         } catch (err) {
           hideProgress();
           showToast('รวมไฟล์ไม่สำเร็จ: ' + err.message);
@@ -1276,13 +1366,22 @@
       }
       function renderGallerySlide() {
         var img = galleryImages[galleryIndex];
+        var item = allItems.find(function(x) { return x.id === galleryItemId; });
+        var origIdx = item ? (item.files || []).indexOf(img) : -1;
+
         document.getElementById('galleryCounter').textContent = (galleryIndex + 1) + ' / ' + galleryImages.length;
         document.getElementById('galleryName').textContent = (img.name || '') + ' (' + formatSize(img.size) + ')';
         document.getElementById('galleryImg').src = img.thumbUrl || img.url;
         document.getElementById('galleryPrevBtn').style.visibility = galleryImages.length > 1 ? 'visible' : 'hidden';
         document.getElementById('galleryNextBtn').style.visibility = galleryImages.length > 1 ? 'visible' : 'hidden';
-        var html = '<a class="primary-btn" href="' + escapeHtml(img.url) + '" target="_blank" rel="noopener">ดาวน์โหลดรูปนี้</a>';
-        if (galleryImages.length > 1) html += '<button type="button" class="mini-btn glass-strong" style="padding:10px 16px;" data-gallery-zip="' + escapeHtml(galleryItemId) + '">📥 โหลดทั้งหมด (' + galleryImages.length + ' รูป)</button>';
+
+        var html = supportsFileShare && origIdx !== -1
+          ? '<button type="button" class="primary-btn" data-gallery-saveone="' + escapeHtml(galleryItemId) + '" data-idx="' + origIdx + '">📲 บันทึกรูปนี้</button>'
+          : '<a class="primary-btn" href="' + escapeHtml(img.url) + '" target="_blank" rel="noopener">ดาวน์โหลดรูปนี้</a>';
+
+        if (galleryImages.length > 1) {
+          html += '<button type="button" class="mini-btn glass-strong" style="padding:10px 16px;" data-gallery-zip="' + escapeHtml(galleryItemId) + '">📥 โหลดทั้งหมด (' + galleryImages.length + ' รูป)</button>';
+        }
         document.getElementById('galleryBottom').innerHTML = html;
       }
       function stepGallery(d) { if (galleryImages.length > 1) { galleryIndex = (galleryIndex + d + galleryImages.length) % galleryImages.length; renderGallerySlide(); } }
@@ -1296,7 +1395,11 @@
         document.getElementById('viewerBody').innerHTML = (isPreviewableFile(f) && pUrl)
           ? '<iframe class="viewer-iframe" src="' + escapeHtml(pUrl) + '" allow="autoplay; fullscreen" allowfullscreen></iframe>'
           : '<div style="padding:36px 20px;text-align:center;"><div style="font-size:48px;margin-bottom:10px;">' + getFileIcon(f.mimeType, f.name) + '</div><div style="font-weight:600;margin-bottom:6px;">' + escapeHtml(f.name) + '</div><div style="font-size:13px;color:var(--text-sub);">ขนาดไฟล์ ' + formatSize(f.size) + '</div></div>';
-        document.getElementById('viewerFooter').innerHTML = '<a class="mini-btn glass" style="text-decoration:none;" href="' + escapeHtml(f.viewUrl || f.url) + '" target="_blank" rel="noopener">เปิดใน Drive</a><a class="primary-btn" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">ดาวน์โหลดไฟล์</a>';
+
+        var dlBtn = (supportsFileShare && isMediaFile(f))
+          ? '<button type="button" class="primary-btn" data-viewer-saveone="' + escapeHtml(itemId) + '" data-idx="' + fileIdx + '">📲 บันทึกลงคลังภาพ</button>'
+          : '<a class="primary-btn" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">ดาวน์โหลดไฟล์</a>';
+        document.getElementById('viewerFooter').innerHTML = '<a class="mini-btn glass" style="text-decoration:none;" href="' + escapeHtml(f.viewUrl || f.url) + '" target="_blank" rel="noopener">เปิดใน Drive</a>' + dlBtn;
         document.getElementById('viewerModal').classList.add('show');
       }
       function openLinkViewer(itemId) {
@@ -1339,9 +1442,11 @@
       }
 
       function buildFileRowHtml(itemId, entry) {
+        var dlHtml = (supportsFileShare && isMediaFile(entry.f))
+          ? '<button type="button" class="file-pill-btn" data-action="saveone" data-id="' + escapeHtml(itemId) + '" data-idx="' + entry.idx + '">โหลด</button>'
+          : '<a class="file-pill-btn" href="' + escapeHtml(entry.f.url) + '" target="_blank" rel="noopener">โหลด</a>';
         return '<div class="file-row"><span class="file-name-wrap">' + getFileIcon(entry.f.mimeType, entry.f.name) + ' ' + escapeHtml(entry.f.name) + ' (' + formatSize(entry.f.size) + ')</span>' +
-          '<div class="file-row-actions"><button type="button" class="file-pill-btn" data-action="viewfile" data-id="' + escapeHtml(itemId) + '" data-idx="' + entry.idx + '">ดูไฟล์</button>' +
-          '<a class="file-pill-btn" href="' + escapeHtml(entry.f.url) + '" target="_blank" rel="noopener">โหลด</a></div></div>';
+          '<div class="file-row-actions"><button type="button" class="file-pill-btn" data-action="viewfile" data-id="' + escapeHtml(itemId) + '" data-idx="' + entry.idx + '">ดูไฟล์</button>' + dlHtml + '</div></div>';
       }
 
       function buildCardHtml(item) {
@@ -1361,8 +1466,11 @@
         }
 
         var blurClass = item.isSensitive ? 'sensitive-blur' : '';
-        var files = item.files || [], images = files.filter(function(f) { return f.isImage; }), docs = [];
-        files.forEach(function(f, idx) { if (!f.isImage) docs.push({ f: f, idx: idx }); });
+        var files = item.files || [], images = [], docs = [];
+        files.forEach(function(f, idx) {
+          if (f.isImage) images.push({ f: f, idx: idx });
+          else docs.push({ f: f, idx: idx });
+        });
         var embedInfo = item.type === 'link' ? getEmbedUrlFromLink(item.content) : null;
 
         var bodyHtml = '';
@@ -1376,16 +1484,19 @@
 
         if (images.length > 0) {
           var vc = Math.min(images.length, 4), ex = images.length - 4;
-          var tSize = images.reduce(function(s, im) { return s + (Number(im.size) || 0); }, 0);
+          var tSize = images.reduce(function(s, im) { return s + (Number(im.f.size) || 0); }, 0);
           bodyHtml += '<div class="img-grid count-' + vc + '" style="margin-top:8px;">';
           for (var i = 0; i < vc; i++) {
             bodyHtml += '<div class="img-cell" data-action="gallery" data-id="' + escapeHtml(item.id) + '" data-idx="' + i + '">' +
-              '<img src="' + escapeHtml(images[i].thumbUrl) + '" loading="lazy" />' +
+              '<img src="' + escapeHtml(images[i].f.thumbUrl) + '" loading="lazy" />' +
               (i === 3 && ex > 0 ? '<div class="img-more-overlay">+' + ex + '</div>' : '') + '</div>';
           }
+          var singleImgBtn = supportsFileShare
+            ? '<button type="button" class="file-pill-btn" data-action="saveone" data-id="' + escapeHtml(item.id) + '" data-idx="' + images[0].idx + '">📲 บันทึกรูป</button>'
+            : '<a class="file-pill-btn" href="' + escapeHtml(images[0].f.url) + '" target="_blank" rel="noopener">โหลดรูป</a>';
           bodyHtml += '</div><div class="album-bar">' + (images.length > 1
             ? '<span>🖼️ ' + images.length + ' รูป • ' + formatSize(tSize) + '</span><button type="button" class="file-pill-btn" data-action="zip" data-id="' + escapeHtml(item.id) + '">📥 โหลดทั้งหมด</button>'
-            : '<span>🖼️ ' + formatSize(tSize) + '</span><a class="file-pill-btn" href="' + escapeHtml(images[0].url) + '" target="_blank" rel="noopener">โหลดรูป</a>') + '</div>';
+            : '<span>🖼️ ' + formatSize(tSize) + '</span>' + singleImgBtn) + '</div>';
         }
 
         if (docs.length > 0) {
@@ -1609,8 +1720,9 @@
           else if (act === 'toggleblur') toggleBlur(id);
           else if (act === 'togglefiles') { expandedFileCards[id] = !expandedFileCards[id]; renderFeed(); }
           else if (act === 'gallery') openImageGallery(id, idx);
-          else if (act === 'zip') downloadFilesAsZip(id, 'images');
-          else if (act === 'zipdocs') downloadFilesAsZip(id, 'docs');
+          else if (act === 'saveone') saveSingleMediaToPhotos(id, Number(idx));
+          else if (act === 'zip') downloadFilesAsZip(id, 'images', false);
+          else if (act === 'zipdocs') downloadFilesAsZip(id, 'docs', false);
           else if (act === 'viewfile') openFileViewer(id, Number(idx));
           else if (act === 'viewlink') openLinkViewer(id);
           else if (act === 'copy') copyItem(id);
@@ -1638,7 +1750,10 @@
       document.getElementById('galleryPrevBtn').addEventListener('click', function(e) { e.stopPropagation(); stepGallery(-1); });
       document.getElementById('galleryNextBtn').addEventListener('click', function(e) { e.stopPropagation(); stepGallery(1); });
       document.getElementById('galleryBottom').addEventListener('click', function(e) {
-        var b = e.target.closest('[data-gallery-zip]'); if (b) downloadFilesAsZip(b.getAttribute('data-gallery-zip'), 'images');
+        var saveBtn = e.target.closest('[data-gallery-saveone]');
+        if (saveBtn) { saveSingleMediaToPhotos(saveBtn.getAttribute('data-gallery-saveone'), Number(saveBtn.getAttribute('data-idx'))); return; }
+        var zipBtn = e.target.closest('[data-gallery-zip]');
+        if (zipBtn) downloadFilesAsZip(zipBtn.getAttribute('data-gallery-zip'), 'images', false);
       });
       var gs = document.getElementById('galleryStage');
       gs.addEventListener('touchstart', function(e) { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
@@ -1646,6 +1761,11 @@
 
       document.getElementById('btnCloseViewer').addEventListener('click', closeViewer);
       document.getElementById('viewerModal').addEventListener('click', function(e) { if (e.target === this) closeViewer(); });
+      document.getElementById('viewerFooter').addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-viewer-saveone]');
+        if (btn) saveSingleMediaToPhotos(btn.getAttribute('data-viewer-saveone'), Number(btn.getAttribute('data-idx')));
+      });
+
       document.getElementById('btnCloseQr').addEventListener('click', function() { closeModal('qrModal'); });
       ['qrModal', 'deleteModal', 'editModal', 'pinModal'].forEach(function(id) {
         document.getElementById(id).addEventListener('click', function(e) { if (e.target === this) closeModal(id); });
