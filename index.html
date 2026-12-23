@@ -264,6 +264,7 @@
     .badge { padding: 2px 8px; border-radius: 999px; background: var(--glass-bg-strong); border: 1px solid var(--glass-border); font-size: 11px; font-weight: 500; }
     .badge-pin { background: var(--accent-glow); color: var(--accent); }
     .badge-lock { background: rgba(245, 158, 11, 0.16); color: #d97706; border-color: rgba(245, 158, 11, 0.35); }
+    .badge-blur { background: rgba(99, 102, 241, 0.16); color: #6366f1; border-color: rgba(99, 102, 241, 0.35); }
 
     .card-body { position: relative; word-break: break-word; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
     .sensitive-blur { filter: blur(10px); user-select: none; transition: filter 0.25s; cursor: pointer; }
@@ -320,20 +321,24 @@
     }
     .files-expand-btn:hover { background: var(--glass-bg-strong); color: var(--accent); border-color: var(--accent); }
 
-    .card-actions { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid var(--glass-border); gap: 6px; flex-wrap: wrap; }
-    .action-left, .action-right, .desktop-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
-    .mobile-more-btn { display: none; }
+    /* Unified Single-line Card Actions (Desktop & Mobile) */
+    .card-actions { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid var(--glass-border); gap: 8px; flex-wrap: nowrap; }
+    .action-left, .action-right { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
     .mini-btn {
-      padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 500;
       background: var(--glass-bg-strong); border: 1px solid var(--glass-border); color: var(--text-main);
-      display: inline-flex; align-items: center; justify-content: center;
+      display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
     }
     .mini-btn:hover, .mini-btn.active { background: var(--accent); color: #fff; border-color: transparent; }
     .mini-btn.danger:hover { background: var(--danger); color: #fff; }
-    .mini-info-btn { width: 30px; height: 30px; padding: 0; border-radius: 50%; }
-    .mini-info-btn svg, .gallery-info-btn svg { width: 16px; height: 16px; display: block; }
+    .more-menu-btn {
+      width: 32px; height: 32px; padding: 0; border-radius: 50%;
+      font-size: 16px; font-weight: 700; letter-spacing: 1px;
+      flex-shrink: 0;
+    }
+    .gallery-info-btn svg { width: 16px; height: 16px; display: block; }
 
-    /* Mobile Card Action Popover Menu (Text-only) */
+    /* Card Action Popover Menu (Text-only) */
     #cardMenuPopover {
       position: fixed;
       z-index: 320;
@@ -474,14 +479,6 @@
       .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; }
       .feed-grid { gap: 12px; }
       .masonry-col { gap: 12px; }
-      .card-actions { flex-wrap: nowrap; }
-      .desktop-actions { display: none !important; }
-      .mobile-more-btn {
-        display: inline-flex;
-        width: 34px; height: 34px; padding: 0; border-radius: 50%;
-        font-size: 16px; font-weight: 700; letter-spacing: 1px;
-        flex-shrink: 0;
-      }
       .composer-backdrop.show { display: block; position: fixed; inset: 0; z-index: 140; background: rgba(8, 12, 24, 0.52); backdrop-filter: blur(8px); }
       .composer-panel {
         display: none; position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 150;
@@ -798,8 +795,6 @@
       function safeLocalGet(k, def) { try { return localStorage.getItem(k) || def; } catch (e) { return def; } }
       function safeLocalSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
-      var INFO_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
-
       var currentPin = safeSessionGet('dropzone_pin');
       var pinBuffer = '', isVerifyingPin = false;
       var allItems = [], lastItemsSignature = '', pendingFiles = [];
@@ -893,7 +888,7 @@
         }
       }
 
-      /* --- Mobile Card Menu Popover --- */
+      /* --- Card Action Menu Popover (Desktop & Mobile) --- */
       function closeCardMenu() {
         openMenuItemId = null;
         var pop = document.getElementById('cardMenuPopover');
@@ -1722,19 +1717,11 @@
             '<span class="badge">' + (item.device === 'Mobile' ? '📱 ' : '💻 ') + escapeHtml(item.device) + '</span>' +
             (item.isPinned ? '<span class="badge badge-pin">📌</span>' : '') +
             (item.isLocked ? '<span class="badge badge-lock">🔓</span>' : '') +
+            (item.isSensitive ? '<span class="badge badge-blur">👁</span>' : '') +
           '</div><span>' + formatTime(item.createdAt) + '</span></div>' +
           '<div class="card-body ' + blurClass + '" id="body_' + escapeHtml(item.id) + '">' + bodyHtml + '</div>' +
           '<div class="card-actions"><div class="action-left">' + leftBtns + '</div><div class="action-right">' +
-            '<div class="desktop-actions">' +
-              '<button type="button" class="mini-btn" title="เพิ่มไฟล์" data-action="append" data-id="' + escapeHtml(item.id) + '">＋📎</button>' +
-              '<button type="button" class="mini-btn ' + (item.isSensitive ? 'active' : '') + '" title="ซ่อน/เบลอ" data-action="toggleblur" data-id="' + escapeHtml(item.id) + '">👁</button>' +
-              '<button type="button" class="mini-btn ' + (item.isLocked ? 'active' : '') + '" title="' + (item.isLocked ? 'ล็อกกลับ' : 'ล็อกการ์ด') + '" data-action="lockcard" data-id="' + escapeHtml(item.id) + '">🔒</button>' +
-              '<button type="button" class="mini-btn mini-info-btn" title="รายละเอียด" data-action="info" data-id="' + escapeHtml(item.id) + '">' + INFO_SVG + '</button>' +
-              '<button type="button" class="mini-btn" title="ปักหมุด" data-action="pin" data-id="' + escapeHtml(item.id) + '">' + (item.isPinned ? 'เลิกปัก' : '📌') + '</button>' +
-              '<button type="button" class="mini-btn" title="แก้ไข" data-action="edit" data-id="' + escapeHtml(item.id) + '">✎</button>' +
-              '<button type="button" class="mini-btn danger" title="ลบ" data-action="delete" data-id="' + escapeHtml(item.id) + '">✕</button>' +
-            '</div>' +
-            '<button type="button" class="mini-btn mobile-more-btn" title="เมนูเพิ่มเติม" data-action="moremenu" data-id="' + escapeHtml(item.id) + '">⋯</button>' +
+            '<button type="button" class="mini-btn more-menu-btn" title="เมนูเพิ่มเติม" data-action="moremenu" data-id="' + escapeHtml(item.id) + '">⋯</button>' +
           '</div></div></article>';
       }
 
