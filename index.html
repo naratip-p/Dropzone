@@ -105,7 +105,7 @@
       display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px;
     }
 
-    /* Cropped Squircle Logo (removes white padding from icon.png) */
+    /* App Logo */
     .app-logo-wrap {
       overflow: hidden;
       flex-shrink: 0;
@@ -118,7 +118,6 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      transform: scale(1.26);
       display: block;
     }
     .brand-logo { width: 28px; height: 28px; border-radius: 8px; }
@@ -322,7 +321,8 @@
     .files-expand-btn:hover { background: var(--glass-bg-strong); color: var(--accent); border-color: var(--accent); }
 
     .card-actions { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid var(--glass-border); gap: 6px; flex-wrap: wrap; }
-    .action-left, .action-right { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .action-left, .action-right, .desktop-actions { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .mobile-more-btn { display: none; }
     .mini-btn {
       padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
       background: var(--glass-bg-strong); border: 1px solid var(--glass-border); color: var(--text-main);
@@ -332,6 +332,35 @@
     .mini-btn.danger:hover { background: var(--danger); color: #fff; }
     .mini-info-btn { width: 30px; height: 30px; padding: 0; border-radius: 50%; }
     .mini-info-btn svg, .gallery-info-btn svg { width: 16px; height: 16px; display: block; }
+
+    /* Mobile Card Action Popover Menu (Text-only) */
+    #cardMenuPopover {
+      position: fixed;
+      z-index: 320;
+      min-width: 158px;
+      padding: 6px;
+      border-radius: 16px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      animation: menuFade 0.14s ease;
+    }
+    #cardMenuPopover.show { display: flex; }
+    @keyframes menuFade { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    .card-menu-item {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+      display: block;
+    }
+    .card-menu-item:active, .card-menu-item:hover { background: var(--glass-bg-strong); }
+    .card-menu-item.danger { color: var(--danger); }
+    .card-menu-sep { height: 1px; background: var(--glass-border); margin: 4px 6px; }
 
     /* Modals */
     .modal-overlay {
@@ -445,6 +474,14 @@
       .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; }
       .feed-grid { gap: 12px; }
       .masonry-col { gap: 12px; }
+      .card-actions { flex-wrap: nowrap; }
+      .desktop-actions { display: none !important; }
+      .mobile-more-btn {
+        display: inline-flex;
+        width: 34px; height: 34px; padding: 0; border-radius: 50%;
+        font-size: 16px; font-weight: 700; letter-spacing: 1px;
+        flex-shrink: 0;
+      }
       .composer-backdrop.show { display: block; position: fixed; inset: 0; z-index: 140; background: rgba(8, 12, 24, 0.52); backdrop-filter: blur(8px); }
       .composer-panel {
         display: none; position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 150;
@@ -463,6 +500,7 @@
 <body>
   <div class="mesh-bg"></div>
   <div id="toast" class="glass-strong"></div>
+  <div id="cardMenuPopover" class="glass-strong"></div>
   <input id="appendFileInput" type="file" multiple hidden />
 
   <!-- Lock Screen -->
@@ -770,6 +808,7 @@
       var mergeMode = false, selectedMergeIds = [];
       var unlockTargetId = null, cardPinBuffer = '', isUnlockingCard = false;
       var expandedFileCards = {}, lastMasonryCols = 0;
+      var openMenuItemId = null;
       var pendingShareFiles = [], pendingShareFallback = null;
       var galleryImages = [], galleryItemId = null, galleryIndex = 0, touchStartX = 0, toastTimer = null;
 
@@ -854,6 +893,52 @@
         }
       }
 
+      /* --- Mobile Card Menu Popover --- */
+      function closeCardMenu() {
+        openMenuItemId = null;
+        var pop = document.getElementById('cardMenuPopover');
+        pop.classList.remove('show');
+        pop.innerHTML = '';
+      }
+
+      function openCardMenu(itemId, triggerBtn) {
+        if (openMenuItemId === itemId) { closeCardMenu(); return; }
+        var item = allItems.find(function(x) { return x.id === itemId; });
+        if (!item) return;
+
+        openMenuItemId = itemId;
+        var pop = document.getElementById('cardMenuPopover');
+        var idAttr = escapeHtml(itemId);
+        pop.innerHTML =
+          '<button type="button" class="card-menu-item" data-menu-action="append" data-id="' + idAttr + '">เพิ่มไฟล์</button>' +
+          '<button type="button" class="card-menu-item" data-menu-action="toggleblur" data-id="' + idAttr + '">' + (item.isSensitive ? 'เลิกเบลอ' : 'ซ่อน / เบลอ') + '</button>' +
+          '<button type="button" class="card-menu-item" data-menu-action="lockcard" data-id="' + idAttr + '">' + (item.isLocked ? 'ล็อกกลับ' : 'ล็อกการ์ด') + '</button>' +
+          '<button type="button" class="card-menu-item" data-menu-action="pin" data-id="' + idAttr + '">' + (item.isPinned ? 'เลิกปักหมุด' : 'ปักหมุด') + '</button>' +
+          '<button type="button" class="card-menu-item" data-menu-action="info" data-id="' + idAttr + '">รายละเอียด</button>' +
+          '<button type="button" class="card-menu-item" data-menu-action="edit" data-id="' + idAttr + '">แก้ไข</button>' +
+          '<div class="card-menu-sep"></div>' +
+          '<button type="button" class="card-menu-item danger" data-menu-action="delete" data-id="' + idAttr + '">ลบรายการ</button>';
+
+        pop.style.visibility = 'hidden';
+        pop.classList.add('show');
+
+        var rect = triggerBtn.getBoundingClientRect();
+        var popW = pop.offsetWidth || 160;
+        var popH = pop.offsetHeight || 260;
+
+        var left = rect.right - popW;
+        if (left < 10) left = 10;
+        if (left + popW > window.innerWidth - 10) left = window.innerWidth - popW - 10;
+
+        var top = rect.top - popH - 8;
+        if (top < 12) top = rect.bottom + 8;
+        if (top + popH > window.innerHeight - 12) top = Math.max(12, window.innerHeight - popH - 12);
+
+        pop.style.left = left + 'px';
+        pop.style.top = top + 'px';
+        pop.style.visibility = 'visible';
+      }
+
       /* --- App Login Numpad --- */
       function updatePinDots() {
         for (var i = 0; i < 4; i++) document.getElementById('dot_' + i).classList.toggle('filled', i < pinBuffer.length);
@@ -895,7 +980,7 @@
       function lockApp() {
         safeSessionDel('dropzone_pin');
         currentPin = ''; pinBuffer = ''; lastItemsSignature = '';
-        exitMergeMode(); updatePinDots();
+        closeCardMenu(); exitMergeMode(); updatePinDots();
         document.getElementById('appShell').style.display = 'none';
         document.getElementById('lockScreen').style.display = 'flex';
         setTimeout(focusDesktopPinTrap, 100);
@@ -967,6 +1052,7 @@
 
       /* --- Merge Mode --- */
       function toggleMergeMode() {
+        closeCardMenu();
         mergeMode = !mergeMode; selectedMergeIds = [];
         document.getElementById('btnMergeMode').classList.toggle('active', mergeMode);
         updateMergeBar(); renderFeed();
@@ -1019,7 +1105,7 @@
       }
 
       /* --- Composer & Upload --- */
-      function openMobileComposer() { document.getElementById('composerPanel').classList.add('mobile-open'); document.getElementById('composerBackdrop').classList.add('show'); }
+      function openMobileComposer() { closeCardMenu(); document.getElementById('composerPanel').classList.add('mobile-open'); document.getElementById('composerBackdrop').classList.add('show'); }
       function closeMobileComposer() { document.getElementById('composerPanel').classList.remove('mobile-open'); document.getElementById('composerBackdrop').classList.remove('show'); }
 
       function handleFileSelect(fileList) {
@@ -1639,18 +1725,22 @@
           '</div><span>' + formatTime(item.createdAt) + '</span></div>' +
           '<div class="card-body ' + blurClass + '" id="body_' + escapeHtml(item.id) + '">' + bodyHtml + '</div>' +
           '<div class="card-actions"><div class="action-left">' + leftBtns + '</div><div class="action-right">' +
-            '<button type="button" class="mini-btn" title="เพิ่มไฟล์" data-action="append" data-id="' + escapeHtml(item.id) + '">＋📎</button>' +
-            '<button type="button" class="mini-btn ' + (item.isSensitive ? 'active' : '') + '" title="ซ่อน/เบลอ" data-action="toggleblur" data-id="' + escapeHtml(item.id) + '">👁</button>' +
-            '<button type="button" class="mini-btn ' + (item.isLocked ? 'active' : '') + '" title="' + (item.isLocked ? 'ล็อกกลับ' : 'ล็อกการ์ด') + '" data-action="lockcard" data-id="' + escapeHtml(item.id) + '">🔒</button>' +
-            '<button type="button" class="mini-btn mini-info-btn" title="รายละเอียด" data-action="info" data-id="' + escapeHtml(item.id) + '">' + INFO_SVG + '</button>' +
-            '<button type="button" class="mini-btn" title="ปักหมุด" data-action="pin" data-id="' + escapeHtml(item.id) + '">' + (item.isPinned ? 'เลิกปัก' : '📌') + '</button>' +
-            '<button type="button" class="mini-btn" title="แก้ไข" data-action="edit" data-id="' + escapeHtml(item.id) + '">✎</button>' +
-            '<button type="button" class="mini-btn danger" title="ลบ" data-action="delete" data-id="' + escapeHtml(item.id) + '">✕</button>' +
+            '<div class="desktop-actions">' +
+              '<button type="button" class="mini-btn" title="เพิ่มไฟล์" data-action="append" data-id="' + escapeHtml(item.id) + '">＋📎</button>' +
+              '<button type="button" class="mini-btn ' + (item.isSensitive ? 'active' : '') + '" title="ซ่อน/เบลอ" data-action="toggleblur" data-id="' + escapeHtml(item.id) + '">👁</button>' +
+              '<button type="button" class="mini-btn ' + (item.isLocked ? 'active' : '') + '" title="' + (item.isLocked ? 'ล็อกกลับ' : 'ล็อกการ์ด') + '" data-action="lockcard" data-id="' + escapeHtml(item.id) + '">🔒</button>' +
+              '<button type="button" class="mini-btn mini-info-btn" title="รายละเอียด" data-action="info" data-id="' + escapeHtml(item.id) + '">' + INFO_SVG + '</button>' +
+              '<button type="button" class="mini-btn" title="ปักหมุด" data-action="pin" data-id="' + escapeHtml(item.id) + '">' + (item.isPinned ? 'เลิกปัก' : '📌') + '</button>' +
+              '<button type="button" class="mini-btn" title="แก้ไข" data-action="edit" data-id="' + escapeHtml(item.id) + '">✎</button>' +
+              '<button type="button" class="mini-btn danger" title="ลบ" data-action="delete" data-id="' + escapeHtml(item.id) + '">✕</button>' +
+            '</div>' +
+            '<button type="button" class="mini-btn mobile-more-btn" title="เมนูเพิ่มเติม" data-action="moremenu" data-id="' + escapeHtml(item.id) + '">⋯</button>' +
           '</div></div></article>';
       }
 
       /* --- Render Masonry Feed --- */
       function renderFeed() {
+        closeCardMenu();
         var q = document.getElementById('searchInput').value.trim().toLowerCase();
         var filtered = allItems.filter(function(item) {
           if (currentFilter !== 'all' && item.type !== currentFilter) return false;
@@ -1742,7 +1832,34 @@
         document.getElementById('editModal').classList.add('show');
       }
 
+      function dispatchCardAction(act, id) {
+        if (act === 'append') openAppendModal(id);
+        else if (act === 'toggleblur') toggleBlur(id);
+        else if (act === 'lockcard') lockCardQuick(id);
+        else if (act === 'pin') togglePin(id);
+        else if (act === 'info') openInfoModal(id);
+        else if (act === 'edit') openEdit(id);
+        else if (act === 'delete') openDeleteModal(id);
+      }
+
       /* --- Event Listeners --- */
+      document.getElementById('cardMenuPopover').addEventListener('click', function(e) {
+        var btn = e.target.closest('button[data-menu-action]');
+        if (!btn) return;
+        var act = btn.getAttribute('data-menu-action');
+        var id = btn.getAttribute('data-id');
+        closeCardMenu();
+        dispatchCardAction(act, id);
+      });
+
+      document.addEventListener('click', function(e) {
+        if (!openMenuItemId) return;
+        if (!e.target.closest('#cardMenuPopover') && !e.target.closest('[data-action="moremenu"]')) {
+          closeCardMenu();
+        }
+      });
+      window.addEventListener('scroll', function() { if (openMenuItemId) closeCardMenu(); }, { passive: true });
+
       document.getElementById('numpadGrid').addEventListener('click', function(e) {
         var b = e.target.closest('button[data-num]'); if (!b) return;
         var v = b.getAttribute('data-num');
@@ -1837,10 +1954,8 @@
         var el = e.target.closest('[data-action]');
         if (el) {
           var act = el.getAttribute('data-action'), id = el.getAttribute('data-id'), idx = el.getAttribute('data-idx');
+          if (act === 'moremenu') { e.stopPropagation(); openCardMenu(id, el); return; }
           if (act === 'unlock') openCardUnlock(id);
-          else if (act === 'lockcard') lockCardQuick(id);
-          else if (act === 'append') openAppendModal(id);
-          else if (act === 'toggleblur') toggleBlur(id);
           else if (act === 'togglefiles') { expandedFileCards[id] = !expandedFileCards[id]; renderFeed(); }
           else if (act === 'gallery') openImageGallery(id, idx);
           else if (act === 'saveone') saveSingleMediaToPhotos(id, Number(idx));
@@ -1850,10 +1965,7 @@
           else if (act === 'viewlink') openLinkViewer(id);
           else if (act === 'copy') copyItem(id);
           else if (act === 'qr') openQrForItem(id);
-          else if (act === 'info') openInfoModal(id);
-          else if (act === 'pin') togglePin(id);
-          else if (act === 'edit') openEdit(id);
-          else if (act === 'delete') openDeleteModal(id);
+          else dispatchCardAction(act, id);
           return;
         }
         var blurBox = e.target.closest('.sensitive-blur');
@@ -1918,6 +2030,7 @@
 
       var resizeTimer = null;
       window.addEventListener('resize', function() {
+        closeCardMenu();
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(function() {
           if (currentPin && allItems.length > 0 && getMasonryColCount() !== lastMasonryCols) renderFeed();
@@ -1944,6 +2057,7 @@
           return;
         }
         if (e.key === 'Escape') {
+          closeCardMenu();
           if (mergeMode) { exitMergeMode(); renderFeed(); }
           closeViewer(); closeMobileComposer(); closeAppendModal();
           ['deleteModal', 'qrModal', 'editModal', 'pinModal'].forEach(closeModal);
